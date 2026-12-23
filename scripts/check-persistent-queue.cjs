@@ -1,0 +1,41 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const cola = require('../fuction/sticker/processing-queue.cjs');
+const root = path.join(process.cwd(), 'settings', 'cache', 'sticker-queue');
+(async () => {
+  cola.registrarRecuperador('test-persist', async payload => { globalThis.__queueRecovered = payload.value; });
+  const id = 'test-persist-' + process.pid;
+  const dir = cola.obtenerDirectorioTrabajo(id);
+  const pendingPath = path.join(root, 'pending.json');
+  fs.writeFileSync(pendingPath, JSON.stringify({ version: 1, jobs: [{ id, type: 'test-persist', payload: { value: 'restored' }, queuedAt: Date.now(), cleanupDir: dir }] }));
+  const result = await cola.recuperarPendientes({});
+  assert.equal(result.recuperados, 1);
+  for (let i = 0; i < 100 && globalThis.__queueRecovered !== 'restored'; i++) await new Promise(r => setTimeout(r, 10));
+  assert.equal(globalThis.__queueRecovered, 'restored');
+  assert.equal(fs.existsSync(dir), false, 'El directorio temporal debe borrarse al completar el trabajo.');
+  const state = JSON.parse(fs.readFileSync(pendingPath, 'utf8'));
+  assert.equal(state.jobs.length, 0, 'El trabajo completado debe salir del registro persistente.');
+
+  let started;
+  const startedPromise = new Promise(resolve => { started = resolve; });
+  let release;
+  cola.registrarRecuperador('test-hold', async () => {});
+  cola.registrarRecuperador('test-wait', async () => {});
+  const first = cola.encolarTrabajoPersistente('test-hold', { value: 1 }, () => {
+    started(); return new Promise(resolve => { release = resolve; });
+  });
+  const second = cola.encolarTrabajoPersistente('test-wait', { value: 2 }, async () => {});
+  await startedPromise;
+  cola.cerrarEntradaColaSticker();
+  cola.pausarColaSticker();
+  release();
+  assert.equal(await cola.esperarTrabajoActivo(1500), true);
+  const pausedState = JSON.parse(fs.readFileSync(pendingPath, 'utf8'));
+  assert.equal(pausedState.jobs.length, 1, 'La actualización debe conservar el trabajo que esperaba.');
+  assert.equal(pausedState.jobs[0].type, 'test-wait');
+  cola.reanudarColaSticker();
+  await Promise.all([first, second]);
+  console.log('OK: recuperación tras reinicio, conservación de pendientes durante actualización y limpieza al finalizar.');
+})().catch(error => { console.error(error); process.exitCode = 1; });
