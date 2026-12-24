@@ -3456,7 +3456,7 @@ case 'audio': {
     const packname = `❄️ Esdeath-BOT\n👤 Solicitado por: ${pushname}`;
     await encolarStickerConAudio(sock, from, stickerPath, audioMsg, tipoAudio, {
       quoted: info,
-      seconds: 30,
+      seconds: 32,
       packname
     });
     if (selected.timer) clearTimeout(selected.timer);
@@ -3554,12 +3554,12 @@ case 's2': {
   const video = unwrapMedia(info.message) || unwrapMedia(quotedMessage);
 
   if (!video) {
-    return enviar('❄️ Envía o responde a un vídeo con sonido de máximo 30 segundos.');
+    return enviar('❄️ Envía o responde a un vídeo con sonido de máximo 32 segundos.');
   }
   if (!video.seconds || Number(video.seconds) <= 0) {
     return enviar('⚠️ No pude determinar la duración del vídeo. Intenta enviarlo nuevamente.');
   }
-  if (Number(video.seconds) > 32) return enviar('❄️ El vídeo con sonido debe durar 30 segundos o menos.');
+  if (Number(video.seconds) > 32) return enviar('❄️ El vídeo con sonido debe durar 32 segundos o menos.');
 
   try {
     const { encolarStickerConSonido, obtenerEstadoCola } = require('./fuction/sticker/sound');
@@ -3574,7 +3574,7 @@ case 's2': {
     const pack = `❄️ Esdeath-BOT\n👤 Solicitado por: ${pushname}`;
     await encolarStickerConSonido(sock, from, video, {
       quoted: info,
-      seconds: Math.max(1, Number(video.seconds) || 30),
+      seconds: Math.max(1, Number(video.seconds) || 32),
       packname: pack
     });
 
