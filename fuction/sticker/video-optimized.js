@@ -66,26 +66,27 @@ async function crearWebPAdaptativo(input, output, duracion, ejecutar) {
   // real por fotograma en muestras distribuidas y elige un escalón antes de
   // codificar el vídeo completo. Las mediciones se ejecutan en serie.
   const limiteBytes = 1024 * 1024 - 16 * 1024; // reserva para EXIF y el contenedor final.
-  const calidadLadder = [100, 90, 60, 30, 12];
-  // Escalera adaptada a nuestro máximo de 320 px y 30 segundos. Primero se
-  // intenta conservar resolución/calidad; luego se equilibra fluidez y tamaño.
+  // Cada calidad de los perfiles está medida en las muestras. Esto evita
+  // estimaciones indefinidas que antes hacían saltar niveles de calidad.
+  const calidadLadder = [100, 90, 80, 60, 30, 12];
+  // Primero se agota la calidad a 320 px; después se ajustan FPS y resolución.
+  // La escalera corta mantiene el análisis rápido incluso en móviles modestos.
   const perfiles = [
     { fps: 15, resolucion: 320, calidad: 100 },
     { fps: 15, resolucion: 320, calidad: 90 },
     { fps: 15, resolucion: 320, calidad: 80 },
-    { fps: 15, resolucion: 320, calidad: 75 },
     { fps: 15, resolucion: 320, calidad: 60 },
-    { fps: 12, resolucion: 320, calidad: 45 },
-    { fps: 10, resolucion: 288, calidad: 45 },
+    { fps: 12, resolucion: 320, calidad: 60 },
+    { fps: 10, resolucion: 288, calidad: 60 },
     { fps: 10, resolucion: 256, calidad: 30 },
     { fps: 8, resolucion: 224, calidad: 30 },
-    { fps: 7, resolucion: 192, calidad: 20 },
-    { fps: 6, resolucion: 160, calidad: 20 },
+    { fps: 7, resolucion: 192, calidad: 30 },
+    { fps: 6, resolucion: 160, calidad: 30 },
     { fps: 5, resolucion: 128, calidad: 12 },
     { fps: 4, resolucion: 96, calidad: 12 },
-    { fps: 3, resolucion: 64, calidad: 6 },
-    { fps: 2, resolucion: 64, calidad: 6 },
-    { fps: 1, resolucion: 64, calidad: 2 }
+    { fps: 3, resolucion: 64, calidad: 12 },
+    { fps: 2, resolucion: 64, calidad: 12 },
+    { fps: 1, resolucion: 64, calidad: 12 }
   ];
   const compresion = 4;
   const bytesPorFotograma = Object.create(null);
@@ -130,7 +131,7 @@ async function crearWebPAdaptativo(input, output, duracion, ejecutar) {
     try { fs.rmSync(destino, { force: true }); } catch {}
     await ejecutar([
       '-i', input, '-t', String(duracion), '-an',
-      '-vf', `fps=${perfil.fps},scale=${perfil.resolucion}:${perfil.resolucion}:flags=fast_bilinear,format=yuv420p`,
+      '-vf', `fps=${perfil.fps},scale=${perfil.resolucion}:${perfil.resolucion}:flags=bicubic,format=yuv420p`,
       '-loop', '0', '-c:v', 'libwebp', '-lossless', '0',
       '-q:v', String(perfil.calidad), '-compression_level', String(compresion),
       '-threads', '1', destino
@@ -165,7 +166,7 @@ async function crearWebPAdaptativo(input, output, duracion, ejecutar) {
     ).join('+');
     await ejecutar([
       '-i', input, '-t', String(duracion), '-an',
-      '-vf', `fps=10,select='${seleccion}',setpts=N/(10*TB),scale=320:320:flags=fast_bilinear,format=yuv420p`,
+      '-vf', `fps=10,select='${seleccion}',setpts=N/(10*TB),scale=320:320:flags=bicubic,format=yuv420p`,
       '-c:v', 'ffv1', '-level', '3', '-threads', '1', sample
     ], 30000);
 
@@ -181,7 +182,7 @@ async function crearWebPAdaptativo(input, output, duracion, ejecutar) {
       try {
         await ejecutar([
           '-i', sample, '-an',
-          '-vf', 'scale=320:320:flags=fast_bilinear,format=yuv420p',
+          '-vf', 'scale=320:320:flags=bicubic,format=yuv420p',
           '-loop', '0', '-c:v', 'libwebp', '-lossless', '0',
           '-q:v', String(calidad), '-compression_level', String(compresion),
           '-threads', '1', archivo
