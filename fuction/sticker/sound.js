@@ -147,7 +147,7 @@ async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes =
   const presupuestoRelativo = (limiteBytes / (1024 * 1024)) * (30 / Math.max(1, duracion));
   const factorPresupuesto = Math.max(0.55, Math.min(1, presupuestoRelativo));
   const perfilInicial = {
-    fps: Math.max(8, Math.min(20, Math.round(20 * Math.sqrt(factorPresupuesto)))),
+    fps: Math.max(8, Math.min(30, Math.round(30 * Math.sqrt(factorPresupuesto)))),
     // 512 px aprovecha la resolución habitual de stickers animados de WhatsApp.
     resolucion: 512,
     calidad: Math.max(76, Math.min(90, Math.round(78 + 12 * Math.sqrt(factorPresupuesto))))
@@ -176,9 +176,8 @@ async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes =
     const relacion = limiteBytes / bytesFinales;
     const reduccion = Math.log2(1 / Math.max(0.01, relacion));
     const perfilRespaldo = {
-      fps: Math.max(5, Math.min(perfilInicial.fps - 1,
-        Math.floor(perfilInicial.fps * Math.sqrt(relacion) * 0.95))),
-      resolucion: relacion < 0.45 ? 320 : relacion < 0.75 ? 384 : 512,
+      fps: perfilInicial.fps,
+      resolucion: relacion < 0.65 ? 320 : relacion < 0.85 ? 384 : 512,
       calidad: Math.max(38, Math.min(perfilInicial.calidad - 6,
         Math.round(perfilInicial.calidad - reduccion * 18 - (1 - relacion) * 14)))
     };
@@ -280,7 +279,7 @@ async function crearStickerConSonido(sock, chatJid, videoMessage, { quoted, seco
   const cachedOgg = cacheDir ? path.join(cacheDir, 'audio.ogg') : null;
   const cachedMeta = cacheDir ? path.join(cacheDir, 'meta.json') : null;
   let duracion = 0;
-  let resultado = { perfil: { resolucion: 512, fps: 20, calidad: 82 }, intentos: 0 };
+  let resultado = { perfil: { resolucion: 512, fps: 30, calidad: 82 }, intentos: 0 };
 
   try {
     const audioDirecto = Boolean(videoMessage?.__localStickerPath && videoMessage?.__localAudioPath);
