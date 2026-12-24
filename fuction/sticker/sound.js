@@ -305,10 +305,7 @@ async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes =
   if (modoSonido && sinReducir) {
     // Los vídeos de hasta 1 MB reciben una sola codificación normal de alta
     // calidad; no entran en el ciclo de reducción adaptativa.
-    if (segundos <= 6) principal = { fps: 15, resolucion: 512, calidad: 82 };
-    else if (segundos <= 12) principal = { fps: 12, resolucion: 480, calidad: 78 };
-    else if (segundos <= 20) principal = { fps: 10, resolucion: 448, calidad: 74 };
-    else principal = { fps: 8, resolucion: 384, calidad: 70 };
+    principal = { fps: 15, resolucion: 512, calidad: 82 };
   } else if (modoSonido) {
     if (presupuesto >= 0.82) {
       if (segundos <= 6) principal = { fps: 15, resolucion: 512, calidad: 76 };
@@ -339,11 +336,12 @@ async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes =
 
   const perfiles = [principal];
   if (!sinReducir) {
-    perfiles.push({
+    const segundo = {
       fps: Math.max(4, principal.fps - 2),
       resolucion: Math.max(160, Math.floor(principal.resolucion * 0.78 / 2) * 2),
       calidad: Math.max(18, principal.calidad - 14)
-    });
+    };
+    if (segundo.fps !== principal.fps || segundo.resolucion !== principal.resolucion || segundo.calidad !== principal.calidad) perfiles.push(segundo);
   }
 
   let bytes = 0, ultimoError = '';
