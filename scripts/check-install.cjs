@@ -15,7 +15,7 @@ function collect(directory) {
     const relativePath = path.relative(root, fullPath).split(path.sep).join('/');
 
     if (entry.isDirectory()) {
-      if (ignoredDirectories.has(entry.name) || relativePath === 'settings/cache') continue;
+      if (ignoredDirectories.has(entry.name) || relativePath === 'settings/cache' || relativePath === 'settings/Grupo/Json') continue;
       collect(fullPath);
       continue;
     }
@@ -50,10 +50,18 @@ if (!packageData || typeof packageData !== 'object' || Array.isArray(packageData
 
 const engineRequirement = packageData.engines?.node;
 const minimumNodeVersion = typeof engineRequirement === 'string'
-  ? engineRequirement.match(/>=\s*(\d+)/)
+  ? engineRequirement.match(/^>=\s*(\d+)\.(\d+)\.(\d+)$/)
   : null;
-if (minimumNodeVersion && Number(process.versions.node.split('.')[0]) < Number(minimumNodeVersion[1])) {
-  throw new Error('La versión de Node.js no cumple el requisito declarado en package.json: ' + engineRequirement);
+if (!minimumNodeVersion) {
+  throw new Error('El requisito engines.node debe declarar una versión mínima exacta, por ejemplo >=22.18.0.');
+}
+const currentNode = process.versions.node.split('.').map(Number);
+const requiredNode = minimumNodeVersion.slice(1).map(Number);
+const isNodeTooOld = currentNode[0] < requiredNode[0]
+  || (currentNode[0] === requiredNode[0] && currentNode[1] < requiredNode[1])
+  || (currentNode[0] === requiredNode[0] && currentNode[1] === requiredNode[1] && currentNode[2] < requiredNode[2]);
+if (isNodeTooOld) {
+  throw new Error('Node.js ' + process.versions.node + ' no cumple el mínimo requerido: ' + engineRequirement);
 }
 
 collect(root);
@@ -63,4 +71,4 @@ for (const file of files) {
 
 run('bash', ['-n', path.join(root, 'install.sh')], 'Error de sintaxis en install.sh');
 
-console.log('OK: estructura del paquete, sintaxis JavaScript y sintaxis del instalador.');
+console.log('OK: versión de Node.js, estructura del paquete, sintaxis JavaScript y sintaxis del instalador.');
