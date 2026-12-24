@@ -148,15 +148,16 @@ async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes =
   const factorPresupuesto = Math.max(0.55, Math.min(1, presupuestoRelativo));
   const perfilInicial = {
     fps: Math.max(8, Math.min(15, Math.round(15 * Math.sqrt(factorPresupuesto)))),
-    resolucion: 320,
-    calidad: Math.max(65, Math.min(90, Math.round(65 + 25 * Math.sqrt(factorPresupuesto))))
+    // 512 px aprovecha la resolución habitual de stickers animados de WhatsApp.
+    resolucion: 512,
+    calidad: Math.max(76, Math.min(90, Math.round(78 + 12 * Math.sqrt(factorPresupuesto))))
   };
 
   const codificar = async (perfil, destino = output) => {
     try { fs.rmSync(destino, { force: true }); } catch {}
     await ejecutar([
       '-i', input, '-t', String(duracion), '-an',
-      '-vf', `fps=${perfil.fps},scale=${perfil.resolucion}:${perfil.resolucion}:flags=bicubic,format=yuv420p`,
+      '-vf', `fps=${perfil.fps},scale=${perfil.resolucion}:${perfil.resolucion}:flags=bicubic,unsharp=5:5:0.35:3:3:0.0,format=yuv420p`,
       '-loop', '0', '-c:v', 'libwebp', '-lossless', '0',
       '-q:v', String(perfil.calidad), '-compression_level', '2',
       '-threads', '1', destino
@@ -177,7 +178,7 @@ async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes =
     const perfilRespaldo = {
       fps: Math.max(5, Math.min(perfilInicial.fps - 1,
         Math.floor(perfilInicial.fps * Math.sqrt(relacion) * 0.95))),
-      resolucion: relacion < 0.68 ? 256 : 320,
+      resolucion: relacion < 0.45 ? 320 : relacion < 0.75 ? 384 : 512,
       calidad: Math.max(38, Math.min(perfilInicial.calidad - 6,
         Math.round(perfilInicial.calidad - reduccion * 18 - (1 - relacion) * 14)))
     };
@@ -279,7 +280,7 @@ async function crearStickerConSonido(sock, chatJid, videoMessage, { quoted, seco
   const cachedOgg = cacheDir ? path.join(cacheDir, 'audio.ogg') : null;
   const cachedMeta = cacheDir ? path.join(cacheDir, 'meta.json') : null;
   let duracion = 0;
-  let resultado = { perfil: { resolucion: 320, fps: 15, calidad: 75 }, intentos: 0 };
+  let resultado = { perfil: { resolucion: 512, fps: 15, calidad: 82 }, intentos: 0 };
 
   try {
     const audioDirecto = Boolean(videoMessage?.__localStickerPath && videoMessage?.__localAudioPath);
@@ -390,7 +391,7 @@ async function crearStickerConSonido(sock, chatJid, videoMessage, { quoted, seco
         audio: audioBuffer, mimetype: AUDIO_MIMETYPE, seconds: 1
       }, uploadOptions);
       const uploadedSticker = await prepareWAMessageMedia({
-        sticker: stickerBuffer, mimetype: 'image/webp', isAnimated: true, width: 320, height: 320
+        sticker: stickerBuffer, mimetype: 'image/webp', isAnimated: true, width: resultado.perfil.resolucion, height: resultado.perfil.resolucion
       }, uploadOptions);
 
       const audio = uploadedAudio.audioMessage;
