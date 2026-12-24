@@ -12,6 +12,11 @@ const statePath = path.join(root, 'pending.json');
 const trabajos = [];
 const trabajosImagen = [];
 const imagenesActivas = new Set();
+const trabajosS2Rapidos = [];
+const trabajosS2Pesados = [];
+const activosS2 = new Set();
+let procesandoS2Rapida = false;
+let procesandoS2Pesada = false;
 const MAX_IMAGENES_SIMULTANEAS = 2;
 const recuperadores = new Map();
 const esperasVacio = new Set();
@@ -41,6 +46,9 @@ function escribirEstado() {
   for (const t of trabajos) if (t.descriptor) pendientes.push(t.descriptor);
   for (const t of imagenesActivas) if (t.descriptor) pendientes.push(t.descriptor);
   for (const t of trabajosImagen) if (t.descriptor) pendientes.push(t.descriptor);
+  for (const t of trabajosS2Rapidos) if (t.descriptor) pendientes.push(t.descriptor);
+  for (const t of trabajosS2Pesados) if (t.descriptor) pendientes.push(t.descriptor);
+  for (const t of activosS2) if (t.descriptor) pendientes.push(t.descriptor);
   const tmp = `${statePath}.${process.pid}.tmp`;
   fs.writeFileSync(tmp, JSON.stringify({ version: 1, updatedAt: Date.now(), jobs: pendientes }, replacer));
   fs.renameSync(tmp, statePath);
@@ -49,7 +57,7 @@ function limpiarTrabajo(t) {
   if (t?.cleanupDir) { try { fs.rmSync(t.cleanupDir, { recursive: true, force: true }); } catch {} }
 }
 function resolverVacio() {
-  if (activo || trabajos.length || trabajosImagen.length || imagenesActivas.size) return;
+  if (activo || trabajos.length || trabajosImagen.length || imagenesActivas.size || trabajosS2Rapidos.length || trabajosS2Pesados.length || activosS2.size) return;
   for (const resolve of esperasVacio) resolve(true);
   esperasVacio.clear();
   escribirEstado();
@@ -113,6 +121,59 @@ function encolarTrabajoPersistente(tipo, payload, tarea, opciones = {}) {
     void ejecutarCola();
   });
 }
+function encolarTrabajoPersistentePorPeso(tipo, payload, tarea, opciones = {}) {
+  if (typeof tarea !== 'function' || !recuperadores.has(tipo)) {
+    if (opciones.cleanupDir) { try { fs.rmSync(opciones.cleanupDir, { recursive: true, force: true }); } catch {} }
+    return Promise.reject(new Error(`No hay recuperador registrado para el trabajo ${tipo}.`));
+  }
+  if (!aceptando) {
+    if (opciones.cleanupDir) { try { fs.rmSync(opciones.cleanupDir, { recursive: true, force: true }); } catch {} }
+    return Promise.reject(new Error('Esdeath-BOT está preparando una actualización. Inténtalo cuando termine.'));
+  }
+  const lane = opciones.queueLane === 's2-rapida' ? 's2-rapida' : 's2-pesada';
+  const id = opciones.id || crypto.randomUUID();
+  const descriptor = { id, type: tipo, payload, queuedAt: Date.now(), cleanupDir: opciones.cleanupDir || null, queueLane: lane };
+  const job = { descriptor, tarea, cleanupDir: opciones.cleanupDir || null, queuedAt: descriptor.queuedAt, queueLane: lane };
+  return new Promise((resolve, reject) => {
+    job.resolve = resolve; job.reject = reject;
+    const lista = lane === 's2-rapida' ? trabajosS2Rapidos : trabajosS2Pesados;
+    lista.push(job);
+    try { escribirEstado(); } catch (error) { lista.pop(); limpiarTrabajo(job); reject(error); return; }
+    void ejecutarColaS2(lane);
+  });
+}
+async function ejecutarColaS2(lane) {
+  const rapida = lane === 's2-rapida';
+  if ((rapida ? procesandoS2Rapida : procesandoS2Pesada) || pausada) return;
+  if (rapida) procesandoS2Rapida = true; else procesandoS2Pesada = true;
+  const lista = rapida ? trabajosS2Rapidos : trabajosS2Pesados;
+  try {
+    while (lista.length && !pausada) {
+      const trabajo = lista.shift();
+      activosS2.add(trabajo);
+      escribirEstado();
+      try {
+        if (pausada) { lista.unshift(trabajo); activosS2.delete(trabajo); escribirEstado(); break; }
+        const resultado = await trabajo.tarea();
+        trabajo.resolve?.(resultado);
+      } catch (error) {
+        trabajo.reject?.(error);
+        console.error(`[STICKER-S2-${rapida ? 'RAPIDA' : 'PESADA'}] Trabajo fallido:`, error?.message || error);
+      } finally {
+        limpiarTrabajo(trabajo);
+        activosS2.delete(trabajo);
+        for (const resolve of esperasActivo) resolve(true);
+        esperasActivo.clear();
+        escribirEstado();
+      }
+      if (lista.length && !pausada) await esperar(rapida ? 20 : 60);
+    }
+  } finally {
+    if (rapida) procesandoS2Rapida = false; else procesandoS2Pesada = false;
+    resolverVacio();
+    if (lista.length && !pausada) queueMicrotask(() => void ejecutarColaS2(lane));
+  }
+}
 function encolarTrabajoImagenPersistente(tipo, payload, tarea, opciones = {}) {
   if (typeof tarea !== 'function' || !recuperadores.has(tipo)) {
     if (opciones.cleanupDir) { try { fs.rmSync(opciones.cleanupDir, { recursive: true, force: true }); } catch {} }
@@ -168,19 +229,22 @@ async function recuperarPendientes(nuevoContexto = {}) {
   let recuperados = 0;
   for (const descriptor of guardados) {
     if (!descriptor?.id || !descriptor?.type || !recuperadores.has(descriptor.type)) continue;
-    if (trabajos.some(t => t.descriptor?.id === descriptor.id) || activo?.descriptor?.id === descriptor.id) continue;
+    if (trabajos.some(t => t.descriptor?.id === descriptor.id) || trabajosS2Rapidos.some(t => t.descriptor?.id === descriptor.id) || trabajosS2Pesados.some(t => t.descriptor?.id === descriptor.id) || activo?.descriptor?.id === descriptor.id || [...activosS2].some(t => t.descriptor?.id === descriptor.id)) continue;
     const handler = recuperadores.get(descriptor.type);
-    trabajos.push({ descriptor, queuedAt: descriptor.queuedAt || Date.now(), cleanupDir: descriptor.cleanupDir || null,
-      tarea: () => handler(descriptor.payload, contexto) });
+    const job = { descriptor, queuedAt: descriptor.queuedAt || Date.now(), cleanupDir: descriptor.cleanupDir || null,
+      queueLane: descriptor.queueLane || null, tarea: () => handler(descriptor.payload, contexto) };
+    if (descriptor.queueLane === 's2-rapida') trabajosS2Rapidos.push(job);
+    else if (descriptor.queueLane === 's2-pesada') trabajosS2Pesados.push(job);
+    else trabajos.push(job);
     recuperados++;
   }
   escribirEstado();
-  if (recuperados) void ejecutarCola();
+  if (recuperados) { void ejecutarCola(); void ejecutarColaS2('s2-rapida'); void ejecutarColaS2('s2-pesada'); }
   return { recuperados };
 }
 function cerrarEntradaColaSticker() { aceptando = false; return obtenerEstadoCola(); }
 function pausarColaSticker() { pausada = true; return obtenerEstadoCola(); }
-function reanudarColaSticker() { aceptando = true; pausada = false; void ejecutarCola(); void ejecutarImagenesParalelas(); return obtenerEstadoCola(); }
+function reanudarColaSticker() { aceptando = true; pausada = false; void ejecutarCola(); void ejecutarImagenesParalelas(); void ejecutarColaS2('s2-rapida'); void ejecutarColaS2('s2-pesada'); return obtenerEstadoCola(); }
 function esperarConjunto(set, condicionCumplida, timeoutMs) {
   if (condicionCumplida()) return Promise.resolve(true);
   return new Promise(resolve => {
@@ -198,12 +262,12 @@ function esperarConjunto(set, condicionCumplida, timeoutMs) {
   });
 }
 function esperarTrabajoActivo(timeoutMs = 120000) {
-  return esperarConjunto(esperasActivo, () => !activo && imagenesActivas.size === 0, timeoutMs);
+  return esperarConjunto(esperasActivo, () => !activo && imagenesActivas.size === 0 && activosS2.size === 0, timeoutMs);
 }
 function esperarColaInactiva(timeoutMs = 120000) {
-  return esperarConjunto(esperasVacio, () => !procesando && !activo && !trabajos.length && !trabajosImagen.length && imagenesActivas.size === 0, timeoutMs);
+  return esperarConjunto(esperasVacio, () => !procesando && !activo && !trabajos.length && !trabajosImagen.length && imagenesActivas.size === 0 && !trabajosS2Rapidos.length && !trabajosS2Pesados.length && activosS2.size === 0, timeoutMs);
 }
-function obtenerEstadoCola() { return { enEspera: trabajos.length, procesando: Boolean(activo), pausada, aceptando, persistentes: trabajos.filter(t => t.descriptor).length + (activo?.descriptor ? 1 : 0), imagenesEnEspera: trabajosImagen.length, imagenesActivas: imagenesActivas.size }; }
+function obtenerEstadoCola() { return { enEspera: trabajos.length, procesando: Boolean(activo), pausada, aceptando, persistentes: trabajos.filter(t => t.descriptor).length + (activo?.descriptor ? 1 : 0), imagenesEnEspera: trabajosImagen.length, imagenesActivas: imagenesActivas.size, s2RapidaEnEspera: trabajosS2Rapidos.length, s2PesadaEnEspera: trabajosS2Pesados.length, s2RapidaActiva: [...activosS2].some(t => t.queueLane === 's2-rapida'), s2PesadaActiva: [...activosS2].some(t => t.queueLane === 's2-pesada') }; }
 function comprobarMemoria() { return process.memoryUsage().rss; }
 function obtenerDirectorioTrabajo(id = crypto.randomUUID()) { asegurarDirs(); const dir = path.join(jobsDir, String(id).replace(/[^a-z0-9_-]/gi, '_')); fs.mkdirSync(dir, { recursive: true }); return dir; }
 function limpiarTemporalesAbandonados() {
@@ -233,4 +297,4 @@ function limpiarTemporalesAbandonados() {
   return eliminados;
 }
 
-module.exports = { serializarPayload, encolarProcesamientoSticker, encolarTrabajoPersistente, encolarTrabajoImagenPersistente, registrarRecuperador, establecerContexto, recuperarPendientes, obtenerDirectorioTrabajo, limpiarTemporalesAbandonados, obtenerEstadoCola, comprobarMemoria, cerrarEntradaColaSticker, pausarColaSticker, reanudarColaSticker, esperarColaInactiva, esperarTrabajoActivo };
+module.exports = { serializarPayload, encolarProcesamientoSticker, encolarTrabajoPersistente, encolarTrabajoPersistentePorPeso, encolarTrabajoImagenPersistente, registrarRecuperador, establecerContexto, recuperarPendientes, obtenerDirectorioTrabajo, limpiarTemporalesAbandonados, obtenerEstadoCola, comprobarMemoria, cerrarEntradaColaSticker, pausarColaSticker, reanudarColaSticker, esperarColaInactiva, esperarTrabajoActivo };
