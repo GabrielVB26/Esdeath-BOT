@@ -46,8 +46,8 @@ assert(video.includes('if (pesoOriginal <= 1024 * 1024)') && video.includes('pri
 assert(video.includes('const objetivoBytes = Math.floor(limiteBytes * 0.94)'), '.s debe aprovechar el presupuesto útil y buscar un resultado cercano al límite');
 assert(sound.includes('const maxIntentos = 5') && video.includes('const maxIntentos = 5'), 'Ambos comandos deben adaptar calidad y peso con un máximo de cinco conversiones');
 assert(sound.includes('`${output}.${intento}.best.tmp.webp`') && video.includes('`${output}.${intento}.best.tmp.webp`'), 'Cada mejor candidato debe usar una ruta temporal única para evitar borrar el archivo recién copiado');
-assert(sound.includes('const distancia = Math.abs(objetivoBytes - ultimoBytes)') && video.includes('const distancia = Math.abs(objetivoBytes - ultimoBytes)'), 'Ambos comandos deben conservar el mejor resultado válido cercano al objetivo');
-assert(video.includes('const objetivoBytes = Math.floor(limiteBytes * 0.94)') && video.includes('const maxIntentos = 5'), '.s debe ajustar calidad y tamaño hacia el objetivo sin superar el límite');
+assert(sound.includes('mejor = { path: copia, bytes: ultimoBytes, perfil: { ...perfil } };\\n        break;') && video.includes('mejor = { path: copia, bytes: ultimoBytes, perfil: { ...perfil } };\\n        break;'), 'Ambos comandos deben entregar inmediatamente el primer WebP que cumple el límite, sin reconversiones para aumentar su peso.');
+assert(sound.includes('Math.sqrt(objetivoBytes / ultimoBytes)') && video.includes('Math.sqrt(objetivoBytes / ultimoBytes)'), 'Ambos comandos deben reducir adaptativamente solo cuando el WebP supera el presupuesto.');
 assert(sound.includes("json['sound-sha256'] = soundSha256"), 'El WebP debe llevar el hash SHA-256 del audio actual.');
 assert(sound.includes("createHash('sha256').update(audioParaHash).digest('base64')"), 'El hash debe calcularse sobre el audio Opus sin cifrar.');
 assert(sound.includes('asetpts=PTS-STARTPTS,aresample=48000'), 'El Opus debe comenzar en el mismo instante que la animación.');
