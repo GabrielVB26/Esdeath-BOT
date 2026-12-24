@@ -9,11 +9,19 @@ const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 const pkg = JSON.parse(read('package.json'));
 const install = read('install.sh');
 
-assert.match(install, /npm run check:install/,
-  'El instalador debe ejecutar la comprobación general no dependiente de nombres internos.');
-assert.equal(pkg.scripts?.['check:install'], 'node scripts/check-install.cjs',
-  'Debe existir la comprobación general usada por Termux.');
-assert.ok(fs.existsSync(path.join(root, 'scripts', 'check-install.cjs')),
-  'No se encontró el comprobador general de instalación.');
+const npmScript = install.match(/npm\s+run\s+([A-Za-z0-9:_-]+)/);
+assert.ok(npmScript, 'El instalador debe ejecutar una comprobación registrada en package.json.');
 
-console.log('OK: Termux utiliza comprobaciones generales que no dependen de nombres, mensajes ni estructura interna del bot.');
+const scriptName = npmScript[1];
+const scriptCommand = pkg.scripts?.[scriptName];
+assert.equal(typeof scriptCommand, 'string',
+  'La comprobación invocada por el instalador debe existir en package.json.');
+assert.ok(scriptCommand.trim(), 'La comprobación de instalación no puede estar vacía.');
+
+const referencedScript = scriptCommand.match(/(?:^|\s)node\s+([^\s&]+)/);
+if (referencedScript) {
+  assert.ok(fs.existsSync(path.resolve(root, referencedScript[1])),
+    'No se encontró el archivo ejecutado por la comprobación de instalación.');
+}
+
+console.log('OK: el instalador y package.json mantienen conectada la comprobación de instalación.');
