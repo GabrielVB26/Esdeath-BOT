@@ -52,7 +52,41 @@ async function convertToWebpWithinLimit(media, inputExtension, fps) {
 }
 
 async function imageToWebp2(media) {
-    return convertToWebpWithinLimit(media, 'jpg', 15);
+    const tmpFileOut = path.join(tmpdir(), `${Crypto.randomBytes(6).readUIntLE(0, 6).toString(36)}.webp`);
+    const tmpFileIn = path.join(tmpdir(), `${Crypto.randomBytes(6).readUIntLE(0, 6).toString(36)}.jpg`);
+    try {
+        fs.writeFileSync(tmpFileIn, media);
+
+        // Las fotos son estáticas: una conversión directa evita la búsqueda repetida de calidad.
+        const perfiles = [
+            { resolucion: 320, calidad: 82 },
+            { resolucion: 256, calidad: 68 }
+        ];
+
+        for (const perfil of perfiles) {
+            await runFFmpeg([
+                '-i', tmpFileIn,
+                '-frames:v', '1',
+                '-vf', `scale=${perfil.resolucion}:${perfil.resolucion}:force_original_aspect_ratio=decrease:flags=fast_bilinear,pad=${perfil.resolucion}:${perfil.resolucion}:(ow-iw)/2:(oh-ih)/2:color=white@0.0,format=yuv420p`,
+                '-c:v', 'libwebp',
+                '-quality', String(perfil.calidad),
+                '-compression_level', '2',
+                '-threads', '2',
+                '-y', tmpFileOut
+            ]);
+
+            const size = fs.statSync(tmpFileOut).size;
+            if (size >= 1024 && size <= MAX_STICKER_BYTES) {
+                return fs.readFileSync(tmpFileOut);
+            }
+        }
+
+        throw new Error('No se pudo generar la imagen dentro del límite máximo de 1 MB.');
+    } finally {
+        for (const file of [tmpFileIn, tmpFileOut]) {
+            try { fs.unlinkSync(file); } catch (error) { if (error.code !== 'ENOENT') throw error; }
+        }
+    }
 }
 
 async function videoToWebp2(media) {
