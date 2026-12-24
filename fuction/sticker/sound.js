@@ -159,7 +159,7 @@ async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes =
       '-i', input, '-t', String(duracion), '-an',
       '-vf', `fps=${perfil.fps},scale=${perfil.resolucion}:${perfil.resolucion}:flags=bicubic,unsharp=5:5:0.35:3:3:0.0,format=yuv420p`,
       '-loop', '0', '-c:v', 'libwebp', '-lossless', '0',
-      '-q:v', String(perfil.calidad), '-compression_level', '0',
+      '-q:v', String(perfil.calidad), '-compression_level', '2',
       '-threads', '2', destino
     ], 90000);
     return fs.statSync(destino).size;
