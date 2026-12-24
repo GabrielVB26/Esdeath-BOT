@@ -23,7 +23,7 @@ assert(sound.includes('const MAX_SECONDS = 32') && sound.includes('const MAX_VAL
 assert(audio.includes('seconds: 32'), 'El comando .audio debe pasar el límite de 32 segundos');
 assert(sound.includes('function obtenerDuracionWebP('), 'El procesador debe medir la duración real de la animación WebP');
 assert(sound.includes('async function comprobarSincronizacionSticker('), 'El procesador debe verificar que las duraciones finales coincidan');
-assert(sound.includes('Math.abs(duracionSticker - duracionAudio) > 0.15'), 'La comprobación debe rechazar desfases mayores a 50 ms');
+assert(sound.includes('Math.abs(duracionSticker - duracionAudio) > 0.15'), 'La comprobación debe rechazar desfases mayores a 150 ms');
 assert(sound.includes('async function obtenerDuracionPistaAudio(') && sound.includes("'-show_packets'"), 'El procesador debe medir la duración real de la pista de audio mediante sus paquetes');
 assert(sound.includes('duracion = obtenerDuracionWebP(webp)'), 'El audio añadido debe ajustarse a la duración de la animación seleccionada');
 assert(sound.includes('const duracionAudioCodificada = await obtenerDuracionPistaAudio(ogg)'), 'La duración de la pista Opus final debe determinar la duración de la animación');
