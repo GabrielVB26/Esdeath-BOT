@@ -3350,7 +3350,7 @@ case 'audio': {
     const estado = obtenerEstadoCola();
     const posicion = estado.enEspera + (estado.procesando ? 1 : 0) + 1;
     if (posicion > 1) {
-      void enviar(`❄️ *SOLICITUD EN COLA*\n\nTu sticker con sonido ocupa el puesto *${formatoNumeroVE(posicion, 0)}*. Se procesará automáticamente cuando termine el anterior.`);
+      void enviar(`❄️ *Creando sticker con sonido, espera un momento... (Puesto ${formatoNumeroVE(posicion, 0)})*`);
     } else {
       void enviar('🎵 *Preparando tu sticker con sonido...*');
     }
@@ -3421,7 +3421,7 @@ case 'tomp4': {
     const estado = colaSticker.obtenerEstadoCola();
     const posicion = estado.enEspera + (estado.procesando ? 1 : 0) + 1;
     if (posicion > 1) {
-      void enviar(`❄️ *SOLICITUD EN COLA*\n\nTu conversión ocupa el puesto *${formatoNumeroVE(posicion, 0)}*. Se procesará automáticamente cuando termine la anterior.`);
+      void enviar(`❄️ *${tipo === 'tomp4' ? 'Convirtiendo sticker, espera un momento...' : 'Extrayendo audio...'} (Puesto ${formatoNumeroVE(posicion, 0)})*`);
     } else {
       void enviar(tipo === 'tomp4'
         ? '❄️ *Convirtiendo sticker, espera un momento...*'
@@ -3467,7 +3467,7 @@ case 's2': {
     const estado = obtenerEstadoCola();
     const posicion = estado.enEspera + (estado.procesando ? 1 : 0) + 1;
     if (posicion > 1) {
-      void enviar(`❄️ *SOLICITUD EN COLA*\n\nTu sticker con sonido ocupa el puesto *${formatoNumeroVE(posicion, 0)}*. Se procesará automáticamente cuando termine el anterior.`);
+      void enviar(`❄️ *Creando sticker con sonido, espera un momento... (Puesto ${formatoNumeroVE(posicion, 0)})*`);
     } else {
       void enviar('❄️ *Creando sticker con sonido, espera un momento...*');
     }
@@ -3501,7 +3501,9 @@ case 'sticker':
   var pack = `❄️ Esdeath-BOT\n👤 Solicitado por: ${pushname}`
 
   if(boij2){
-    enviar(`❄️ *Creando sticker, espera un momento...*`)
+    const estado = require('./fuction/sticker/processing-queue.cjs').obtenerEstadoCola();
+    const posicion = estado.enEspera + (estado.procesando ? 1 : 0) + 1;
+    enviar(`❄️ *Creando sticker, espera un momento...${posicion > 1 ? ` (Puesto ${formatoNumeroVE(posicion, 0)})` : ''}*`)
     try {
       let encmediaa = await encolarStickerImagen(sock, from, boij2, info, { packname:pack})
       await DLT_FL(encmediaa)
@@ -3511,7 +3513,9 @@ case 'sticker':
     
   } else if(boij && boij.seconds <= 32){
     try {
-      await enviar(`❄️ *Creando sticker, espera un momento...*`)
+      const estado = require('./fuction/sticker/processing-queue.cjs').obtenerEstadoCola();
+      const posicion = estado.enEspera + (estado.procesando ? 1 : 0) + 1;
+      await enviar(`❄️ *Creando sticker, espera un momento...${posicion > 1 ? ` (Puesto ${formatoNumeroVE(posicion, 0)})` : ''}*`)
       const { encolarStickerVideo } = require('./fuction/sticker/video-optimized')
       await encolarStickerVideo(sock, from, boij, { quoted: info, packname: pack })
     } catch (error) {
