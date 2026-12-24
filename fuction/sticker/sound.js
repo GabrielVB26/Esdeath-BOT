@@ -373,9 +373,9 @@ async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes =
       const anterior = perfil;
       const factor = Math.max(0.68, Math.min(0.97, Math.sqrt(limiteBytes / Math.max(bytes, 1)) * 0.985));
       const siguiente = {
-        fps: Math.max(2, Math.min(anterior.fps - 1, Math.floor(anterior.fps * factor))),
-        resolucion: Math.max(96, Math.min(anterior.resolucion - 2, Math.floor(anterior.resolucion * factor / 2) * 2)),
-        calidad: Math.max(5, Math.min(anterior.calidad - 1, anterior.calidad - Math.max(1, Math.ceil((1 - factor) * 30))))
+        fps: Math.max(1, Math.min(anterior.fps - 1, Math.floor(anterior.fps * factor))),
+        resolucion: Math.max(64, Math.min(anterior.resolucion - 2, Math.floor(anterior.resolucion * factor / 2) * 2)),
+        calidad: Math.max(1, Math.min(anterior.calidad - 1, anterior.calidad - Math.max(1, Math.ceil((1 - factor) * 30))))
       };
       if (siguiente.fps !== anterior.fps || siguiente.resolucion !== anterior.resolucion || siguiente.calidad !== anterior.calidad) perfiles.push(siguiente);
     }
