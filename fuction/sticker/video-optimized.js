@@ -64,7 +64,7 @@ async function obtenerDuracionVideo(input, fallback = DURACION_MAXIMA) {
 async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes = 1024 * 1024, modoSonido = false) {
   // El presupuesto real se conoce antes de codificar; en .s2 ya se descontó el audio.
   const limiteBytes = Math.max(24 * 1024, maxBytes - 24 * 1024);
-  const segundos = Math.max(1, Math.min(30, Number(duracion) || 30));
+  const segundos = Math.max(1, Number(duracion) || 30);
   const presupuesto = limiteBytes / (1024 * 1024);
   let principal;
 
@@ -101,7 +101,7 @@ async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes =
     try {
       fs.rmSync(temporal, { force: true });
       await ejecutar([
-        '-i', input, '-t', String(Math.min(segundos, 30)), '-an',
+        '-i', input, '-t', String(segundos), '-an',
         '-vf', `fps=${perfil.fps},scale=${perfil.resolucion}:${perfil.resolucion}:flags=fast_bilinear,format=yuv420p`,
         '-loop', '0', '-c:v', 'libwebp', '-lossless', '0',
         '-q:v', String(perfil.calidad), '-compression_level', '2',
@@ -158,11 +158,11 @@ async function crearSticker(sock, chatJid, videoMessage, options = {}) {
     if (!inputStat.size) throw new Error('No se pudo descargar el vídeo.');
 
     const duracion = await obtenerDuracionVideo(input, DURACION_MAXIMA);
-    // Margen técnico de 31 s para diferencias de metadatos; se procesa como máximo 30 s.
+    // Margen técnico para diferencias de metadatos; se conserva toda la duración real aceptada.
     if (!Number.isFinite(duracion) || duracion <= 0 || duracion > 32) {
       throw new Error('El vídeo debe durar 30 segundos o menos.');
     }
-    const resultado = await crearWebPAdaptativo(input, output, Math.min(duracion, 30), ejecutarFFmpeg);
+    const resultado = await crearWebPAdaptativo(input, output, duracion, ejecutarFFmpeg);
     await aplicarMetadatos(output, options);
     const generado = fs.statSync(output);
     if (generado.size > 1024 * 1024) throw new Error('El sticker supera el límite final de 1 MB después de añadir los metadatos.');
