@@ -150,17 +150,18 @@ async function ejecutarColaS2(lane) {
   try {
     while (lista.length && !pausada) {
       const trabajo = lista.shift();
+      let reencolado = false;
       activosS2.add(trabajo);
       escribirEstado();
       try {
-        if (pausada) { lista.unshift(trabajo); activosS2.delete(trabajo); escribirEstado(); break; }
+        if (pausada) { lista.unshift(trabajo); reencolado = true; activosS2.delete(trabajo); escribirEstado(); break; }
         const resultado = await trabajo.tarea();
         trabajo.resolve?.(resultado);
       } catch (error) {
         trabajo.reject?.(error);
         console.error(`[STICKER-S2-${rapida ? 'RAPIDA' : 'PESADA'}] Trabajo fallido:`, error?.message || error);
       } finally {
-        limpiarTrabajo(trabajo);
+        if (!reencolado) limpiarTrabajo(trabajo);
         activosS2.delete(trabajo);
         for (const resolve of esperasActivo) resolve(true);
         esperasActivo.clear();
