@@ -62,36 +62,32 @@ async function obtenerDuracionVideo(input, fallback = DURACION_MAXIMA) {
 }
 
 async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes = 1024 * 1024) {
-  // Codifica primero con calidad alta. Si excede el presupuesto, calcula un
-  // perfil inferior usando el tamaño real; evita análisis y codificaciones de muestra.
+  // Prioriza nitidez y resolución; solo reduce el perfil según el exceso real.
+  // Se limita el número de codificaciones para proteger el tiempo y los recursos.
   const limiteBytes = Math.max(24 * 1024, maxBytes - 24 * 1024);
   const perfiles = [
+    { fps: 15, resolucion: 512, calidad: 82 },
     { fps: 15, resolucion: 512, calidad: 76 },
-    { fps: 15, resolucion: 512, calidad: 60 },
-    { fps: 12, resolucion: 512, calidad: 52 },
-    { fps: 12, resolucion: 448, calidad: 45 },
-    { fps: 10, resolucion: 384, calidad: 40 },
-    { fps: 8, resolucion: 320, calidad: 32 },
-    { fps: 6, resolucion: 256, calidad: 24 },
-    { fps: 4, resolucion: 160, calidad: 12 },
-    { fps: 2, resolucion: 96, calidad: 5 },
-    { fps: 1, resolucion: 64, calidad: 1 }
+    { fps: 15, resolucion: 512, calidad: 70 },
+    { fps: 15, resolucion: 512, calidad: 64 },
+    { fps: 15, resolucion: 512, calidad: 58 },
+    { fps: 12, resolucion: 512, calidad: 54 },
+    { fps: 12, resolucion: 480, calidad: 50 },
+    { fps: 10, resolucion: 448, calidad: 44 },
+    { fps: 8, resolucion: 384, calidad: 38 },
+    { fps: 8, resolucion: 320, calidad: 32 }
   ];
-  const pesoVisual = p => p.fps * Math.pow(p.resolucion / 512, 1.5) * Math.pow(p.calidad / 76, 0.65);
-  let perfil = perfiles[0], bytes = 0, intentos = 0, ultimoError = '';
-  const probados = new Set();
+  let indice = 0, bytes = 0, intentos = 0, ultimoError = '';
 
-  while (perfil && intentos < perfiles.length) {
-    const clave = `${perfil.fps}-${perfil.resolucion}-${perfil.calidad}`;
-    if (probados.has(clave)) break;
-    probados.add(clave);
+  while (indice < perfiles.length && intentos < 4) {
+    const perfil = perfiles[indice];
     const temporal = `${output}.${intentos}.tmp.webp`;
     intentos++;
     try {
       fs.rmSync(temporal, { force: true });
       await ejecutar([
         '-i', input, '-t', String(duracion), '-an',
-        '-vf', `fps=${perfil.fps},scale=${perfil.resolucion}:${perfil.resolucion}:flags=fast_bilinear,format=yuv420p`,
+        '-vf', `fps=${perfil.fps},scale=${perfil.resolucion}:${perfil.resolucion}:flags=bicubic,format=yuv420p`,
         '-loop', '0', '-c:v', 'libwebp', '-lossless', '0',
         '-q:v', String(perfil.calidad), '-compression_level', '2',
         '-threads', '2', temporal
@@ -101,19 +97,24 @@ async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes =
         fs.renameSync(temporal, output);
         return { bytes, perfil, intentos, analisisCorrecto: false };
       }
+
       ultimoError = `el WebP generado ocupó ${bytes} bytes`;
-      const pesoObjetivo = pesoVisual(perfil) * Math.min(0.92, (limiteBytes / Math.max(bytes, 1)) * 0.90);
-      const indice = perfiles.findIndex(p => p === perfil);
-      perfil = perfiles.slice(indice + 1).find(p => pesoVisual(p) <= pesoObjetivo) ||
-        perfiles.slice(indice + 1)[0] || null;
+      if (bytes > limiteBytes) {
+        // Exceso pequeño: bajar un escalón. Exceso grande: avanzar como máximo
+        // tres escalones, evitando saltar directamente a perfiles de baja calidad.
+        const exceso = bytes / limiteBytes;
+        indice += exceso > 1.45 ? 3 : exceso > 1.20 ? 2 : 1;
+      } else {
+        indice++;
+      }
     } catch (error) {
       ultimoError = error?.message || String(error);
-      const indice = perfiles.findIndex(p => p === perfil);
-      perfil = perfiles.slice(indice + 1)[0] || null;
+      indice++;
     } finally {
       try { fs.rmSync(temporal, { force: true }); } catch {}
     }
   }
+
   throw new Error(`No se pudo ajustar el sticker al presupuesto disponible tras ${intentos} intento(s); último tamaño: ${bytes} bytes; último error: ${ultimoError || 'sin resultado'}.`);
 }
 async function aplicarMetadatos(stickerPath, options = {}) {
