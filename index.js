@@ -3089,12 +3089,16 @@ case 'fantasmas': case 'ghosts': {
   const lista = fantasmas.slice(0, 20)
     .map((p, i) => `│ ${formatoNumeroVE(i + 1, 0)}. @${String(p.id).split('@')[0]} · ${formatoNumeroVE(p.mensajes, 0)} mensajes`)
     .join('\n');
-  const texto = `👻 *FANTASMAS: ${formatoNumeroVE(fantasmas.length, 0)}*
-Menos de ${formatoNumeroVE(limite, 0)} mensajes.
+  const texto = `╭─〔 👻 *REVISIÓN DE FANTASMAS* 〕
+│ Encontrados: *${formatoNumeroVE(fantasmas.length, 0)}*
+│ Actividad: menos de *${formatoNumeroVE(limite, 0)} mensajes*
+╰────────────────────
 
+*MIEMBROS DETECTADOS*
 ${lista}${fantasmas.length > 20 ? `\n… y ${formatoNumeroVE(fantasmas.length - 20, 0)} más.` : ''}
 
-Para expulsarlos: *.ejecutarfantasmas ${formatoNumeroVE(limite, 0)}*`;
+🧹 Para expulsarlos:
+*.ejecutarfantasmas ${formatoNumeroVE(limite, 0)}*`;
   return sock.sendMessage(from, {
     text: texto,
     mentions: fantasmas.slice(0, 20).map(p => p.id)
@@ -3123,12 +3127,14 @@ case 'ejecutarfantasmas': case 'purga': {
   const ids = [...new Set(objetivos.map(p => p.id))];
   try {
     await sock.groupParticipantsUpdate(from, ids, 'remove');
-    return enviar(`╭─〔 *❄️ PURGA DE FANTASMAS* 〕
-│ 👻 Eliminados: *${formatoNumeroVE(ids.length, 0)}*
-│ 📊 Límite: menos de *${formatoNumeroVE(limite, 0)} mensajes*
-╰────────────
+    return enviar(`╭─〔 ❄️ *LIMPIEZA DE FANTASMAS* 〕
+│
+│ 👻 *Expulsados:* ${formatoNumeroVE(ids.length, 0)}
+│ 📊 *Criterio:* menos de ${formatoNumeroVE(limite, 0)} mensajes
+│
+╰────────────────────
 
-❄️ *La limpieza ha terminado.*`);
+❄️ *La limpieza ha finalizado.*`);
   } catch (e) {
     console.log('[FANTASMAS] No se pudo completar la purga:', e?.message || e);
     return enviar('⚠️ No pude completar la purga. Comprueba que sigo siendo administrador y que tengo permisos para expulsar miembros.');
@@ -3226,18 +3232,29 @@ case 'banall': {
     !String(p.id).includes('status@broadcast')
   );
   const ids = [...new Set(objetivos.map(p => p.id))];
-  if (!ids.length) return enviar(`❄️ *BANALL*\n\nNo hay participantes normales que expulsar. Los administradores, el creador y el bot están protegidos.`);
-
-  try {
-    await sock.groupParticipantsUpdate(from, ids, 'remove');
-    return enviar(`╭─〔 ❄️ *BANALL* 〕
-│ 🧹 Participantes procesados: *${formatoNumeroVE(ids.length, 0)}*
+  if (!ids.length) return enviar(`╭─〔 ❄️ *BANALL* 〕
+│
+│ No hay participantes normales
+│ que deban ser expulsados.
+│
 │ 🛡️ Administradores protegidos
 │ 👑 Creador protegido
 │ 🤖 Bot protegido
-╰────────────
+╰────────────────────`);
 
-❄️ *La limpieza del grupo ha finalizado.*`);
+  try {
+    await sock.groupParticipantsUpdate(from, ids, 'remove');
+    return enviar(`╭─〔 ❄️ *LIMPIEZA DEL GRUPO* 〕
+│
+│ 🧹 *Participantes expulsados:*
+│ ${formatoNumeroVE(ids.length, 0)}
+│
+│ 🛡️ Administradores protegidos
+│ 👑 Creador protegido
+│ 🤖 Bot protegido
+╰────────────────────
+
+❄️ *La limpieza ha finalizado.*`);
   } catch (e) {
     console.log('[BANALL] No se pudo completar la limpieza:', e?.message || e);
     return enviar('⚠️ No pude completar la limpieza. Comprueba que sigo siendo administrador y que tengo permisos para expulsar participantes.');
