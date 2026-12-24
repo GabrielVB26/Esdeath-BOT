@@ -51,6 +51,7 @@ INSTALL_HAS_NODE_MODULES=0
 if [[ -d "$TARGET_DIR/node_modules" ]]; then
   INSTALL_HAS_NODE_MODULES=1
 fi
+DEPENDENCIES_CHANGED=1
 
 if [[ "$SOURCE_DIR" != "$TARGET_DIR" ]]; then
   # Respaldar antes de tocar el destino; .git y node_modules no son datos del bot.
@@ -58,6 +59,15 @@ if [[ "$SOURCE_DIR" != "$TARGET_DIR" ]]; then
     tar -C "$TARGET_DIR" --exclude='./node_modules' --exclude='./.git' -cf - . | tar -C "$BACKUP_PROJECT" -xf -
   fi
   BACKUP_READY=1
+
+  # Reinstalar dependencias solo cuando cambie el manifiesto de dependencias.
+  if [[ "$INSTALL_HAS_NODE_MODULES" -eq 1 ]]; then
+    if [[ -f "$BACKUP_PROJECT/package-lock.json" && -f "$SOURCE_DIR/package-lock.json" ]] && cmp -s "$BACKUP_PROJECT/package-lock.json" "$SOURCE_DIR/package-lock.json"; then
+      DEPENDENCIES_CHANGED=0
+    elif [[ ! -f "$BACKUP_PROJECT/package-lock.json" && ! -f "$SOURCE_DIR/package-lock.json" && -f "$BACKUP_PROJECT/package.json" && -f "$SOURCE_DIR/package.json" ]] && cmp -s "$BACKUP_PROJECT/package.json" "$SOURCE_DIR/package.json"; then
+      DEPENDENCIES_CHANGED=0
+    fi
+  fi
 
   # No mezclar repositorios Git. Se reemplaza el código y se restauran los datos locales.
   CHANGED=1
@@ -74,7 +84,7 @@ if [[ "$SOURCE_DIR" != "$TARGET_DIR" ]]; then
 fi
 
 cd "$TARGET_DIR"
-if [[ "$INSTALL_HAS_NODE_MODULES" -eq 0 ]]; then
+if [[ "$INSTALL_HAS_NODE_MODULES" -eq 0 || "$DEPENDENCIES_CHANGED" -eq 1 ]]; then
   npm install --yes --omit=dev --no-audit --no-fund >/dev/null
 else
   echo "❄️ Conservando las dependencias existentes."
