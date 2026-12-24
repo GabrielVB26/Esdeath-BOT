@@ -140,10 +140,9 @@ async function obtenerDuracionVideo(input, fallback = MAX_SECONDS) {
   });
 }
 
-async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes = MAX_SOUND_BYTES) {
-  // Prioriza terminar rápido: una codificación inicial conservadora y solo
-  // baja resolución/FPS si el WebP no cabe en el presupuesto disponible.
-  const limiteBytes = Math.max(24 * 1024, maxBytes - 12 * 1024);
+async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes = 1024 * 1024) {
+  // Reserva espacio para EXIF y comparte un presupuesto de tiempo entre perfiles.
+  const limiteBytes = Math.max(24 * 1024, maxBytes - 32 * 1024);
   const inicial = limiteBytes >= 900 * 1024
     ? { fps: 12, resolucion: 512, calidad: 76 }
     : limiteBytes >= 650 * 1024
@@ -154,17 +153,24 @@ async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes =
     { fps: 8, resolucion: 320, calidad: 52 },
     { fps: 6, resolucion: 256, calidad: 38 },
     { fps: 5, resolucion: 160, calidad: 24 },
-    { fps: 4, resolucion: 128, calidad: 12 }
+    { fps: 4, resolucion: 128, calidad: 12 },
+    { fps: 3, resolucion: 96, calidad: 8 },
+    { fps: 2, resolucion: 64, calidad: 5 }
   ];
   const vistos = new Set();
+  const limiteTiempo = Date.now() + 27000;
   let intentos = 0;
   let ultimoTamano = 0;
+  let ultimoError = '';
 
   for (const perfil of perfiles) {
+    const restante = limiteTiempo - Date.now();
+    if (restante <= 250) break;
     const clave = `${perfil.fps}-${perfil.resolucion}-${perfil.calidad}`;
     if (vistos.has(clave)) continue;
     vistos.add(clave);
     const temporal = `${output}.${intentos}.tmp.webp`;
+    intentos++;
     try {
       fs.rmSync(temporal, { force: true });
       await ejecutar([
@@ -173,19 +179,22 @@ async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes =
         '-loop', '0', '-c:v', 'libwebp', '-lossless', '0',
         '-q:v', String(perfil.calidad), '-compression_level', '1',
         '-threads', '2', temporal
-      ], 90000);
+      ], Math.min(18000, restante));
       const bytes = fs.statSync(temporal).size;
-      intentos++;
       ultimoTamano = bytes;
       if (bytes >= 1024 && bytes <= limiteBytes) {
         fs.renameSync(temporal, output);
         return { bytes, perfil, intentos, analisisCorrecto: false };
       }
+      ultimoError = `el WebP generado ocupó ${bytes} bytes`;
+    } catch (error) {
+      ultimoError = error?.message || String(error);
+      // Un perfil fallido no cancela el trabajo: se prueba el siguiente.
     } finally {
       try { fs.rmSync(temporal, { force: true }); } catch {}
     }
   }
-  throw new Error(`No se pudo ajustar el sticker al límite de WhatsApp tras ${intentos} intentos (último tamaño: ${ultimoTamano} bytes).`);
+  throw new Error(`No se pudo ajustar el sticker en el tiempo disponible tras ${intentos} intento(s); último tamaño: ${ultimoTamano} bytes; último error: ${ultimoError || 'sin resultado'}.`);
 }
 function leerVarint(buffer, state) {
   let value = 0n;
@@ -330,7 +339,7 @@ async function crearStickerConSonido(sock, chatJid, videoMessage, { quoted, seco
         '-t', String(duracion), '-ac', '1', '-ar', '48000',
         '-c:a', 'libopus', '-application', 'voip', '-b:a', '32k',
         '-vbr', 'on', '-frame_duration', '20', '-map_metadata', '-1', '-f', 'ogg', ogg
-      ]);
+      ], { timeoutMs: 7000 });
 
       const audioStat = fs.statSync(ogg);
       const presupuestoWebP = MAX_SOUND_BYTES - audioStat.size;
