@@ -62,64 +62,51 @@ async function obtenerDuracionVideo(input, fallback = DURACION_MAXIMA) {
 }
 
 async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes = 1024 * 1024) {
-  // Conversión directa: calcula un perfil inicial según el presupuesto real
-  // y evita el muestreo y las seis codificaciones de prueba del método anterior.
-  const limiteBytes = Math.max(32 * 1024, maxBytes - 16 * 1024);
-  const presupuestoRelativo = (limiteBytes / (1024 * 1024)) * (30 / Math.max(1, duracion));
-  const factorPresupuesto = Math.max(0.55, Math.min(1, presupuestoRelativo));
-  const perfilInicial = {
-    fps: Math.max(8, Math.min(15, Math.round(15 * Math.sqrt(factorPresupuesto)))),
-    // 512 px aprovecha la resolución habitual de stickers animados de WhatsApp.
-    resolucion: 512,
-    calidad: Math.max(76, Math.min(90, Math.round(78 + 12 * Math.sqrt(factorPresupuesto))))
-  };
+  // Prioriza terminar rápido: una codificación inicial conservadora y solo
+  // baja resolución/FPS si el WebP no cabe en el presupuesto disponible.
+  const limiteBytes = Math.max(24 * 1024, maxBytes - 12 * 1024);
+  const inicial = limiteBytes >= 900 * 1024
+    ? { fps: 12, resolucion: 512, calidad: 76 }
+    : limiteBytes >= 650 * 1024
+      ? { fps: 10, resolucion: 384, calidad: 68 }
+      : { fps: 8, resolucion: 320, calidad: 58 };
+  const perfiles = [
+    inicial,
+    { fps: 8, resolucion: 320, calidad: 52 },
+    { fps: 6, resolucion: 256, calidad: 38 },
+    { fps: 5, resolucion: 160, calidad: 24 },
+    { fps: 4, resolucion: 128, calidad: 12 }
+  ];
+  const vistos = new Set();
+  let intentos = 0;
+  let ultimoTamano = 0;
 
-  const codificar = async (perfil, destino = output) => {
-    try { fs.rmSync(destino, { force: true }); } catch {}
-    await ejecutar([
-      '-i', input, '-t', String(duracion), '-an',
-      '-vf', `fps=${perfil.fps},scale=${perfil.resolucion}:${perfil.resolucion}:flags=bicubic,unsharp=5:5:0.35:3:3:0.0,format=yuv420p`,
-      '-loop', '0', '-c:v', 'libwebp', '-lossless', '0',
-      '-q:v', String(perfil.calidad), '-compression_level', '1',
-      '-threads', '2', destino
-    ], 90000);
-    return fs.statSync(destino).size;
-  };
-
-  // Primera pasada con calidad alta y el presupuesto completo disponible.
-  let perfilFinal = perfilInicial;
-  let bytesFinales = await codificar(perfilInicial);
-  let intentos = 1;
-
-  // Solo si se excede el límite se hace una corrección calculada a partir
-  // del exceso real. No se vuelve a codificar para "rellenar" el tamaño.
-  if (bytesFinales > limiteBytes) {
-    const relacion = limiteBytes / bytesFinales;
-    const reduccion = Math.log2(1 / Math.max(0.01, relacion));
-    const perfilRespaldo = {
-      fps: Math.max(5, Math.min(perfilInicial.fps - 1,
-        Math.floor(perfilInicial.fps * Math.sqrt(relacion) * 0.95))),
-      resolucion: relacion < 0.45 ? 320 : relacion < 0.75 ? 384 : 512,
-      calidad: Math.max(38, Math.min(perfilInicial.calidad - 6,
-        Math.round(perfilInicial.calidad - reduccion * 18 - (1 - relacion) * 14)))
-    };
-    const respaldo = `${output}.retry.webp`;
+  for (const perfil of perfiles) {
+    const clave = `${perfil.fps}-${perfil.resolucion}-${perfil.calidad}`;
+    if (vistos.has(clave)) continue;
+    vistos.add(clave);
+    const temporal = `${output}.${intentos}.tmp.webp`;
     try {
-      const bytesRespaldo = await codificar(perfilRespaldo, respaldo);
+      fs.rmSync(temporal, { force: true });
+      await ejecutar([
+        '-i', input, '-t', String(duracion), '-an',
+        '-vf', `fps=${perfil.fps},scale=${perfil.resolucion}:${perfil.resolucion}:flags=fast_bilinear,format=yuv420p`,
+        '-loop', '0', '-c:v', 'libwebp', '-lossless', '0',
+        '-q:v', String(perfil.calidad), '-compression_level', '1',
+        '-threads', '2', temporal
+      ], 90000);
+      const bytes = fs.statSync(temporal).size;
       intentos++;
-      if (bytesRespaldo <= limiteBytes) {
-        fs.renameSync(respaldo, output);
-        perfilFinal = perfilRespaldo;
-        bytesFinales = bytesRespaldo;
+      ultimoTamano = bytes;
+      if (bytes >= 1024 && bytes <= limiteBytes) {
+        fs.renameSync(temporal, output);
+        return { bytes, perfil, intentos, analisisCorrecto: false };
       }
     } finally {
-      try { fs.rmSync(respaldo, { force: true }); } catch {}
+      try { fs.rmSync(temporal, { force: true }); } catch {}
     }
   }
-
-  if (bytesFinales < 1024) throw new Error('No se pudo generar un WebP válido para el sticker.');
-  if (bytesFinales > limiteBytes) throw new Error('No se pudo reducir el sticker al límite compatible de WhatsApp.');
-  return { bytes: bytesFinales, perfil: perfilFinal, intentos, analisisCorrecto: false };
+  throw new Error(`No se pudo ajustar el sticker al límite de WhatsApp tras ${intentos} intentos (último tamaño: ${ultimoTamano} bytes).`);
 }
 async function aplicarMetadatos(stickerPath, options = {}) {
   if (!options.packname && !options.author) return;
