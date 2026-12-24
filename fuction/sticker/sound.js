@@ -334,7 +334,7 @@ async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes =
   // mejora de las referencias). Si no cabe o falla, conserva el WebP ya válido.
   const maxIntentos = maxCodificacionesCompletas + (duracion <= 6 ? 1 : 0);
   if (analisisCorrecto && indiceElegido > 0 && indiceElegido < perfiles.length &&
-      bytesFinales < limiteBytes * 0.75 && intentos < maxIntentos) {
+      bytesFinales < limiteBytes * 0.85 && intentos < maxIntentos) {
     const mejor = perfiles[indiceElegido - 1];
     const upgrade = `${output}.upgrade.webp`;
     try {
