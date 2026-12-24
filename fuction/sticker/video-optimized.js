@@ -50,7 +50,7 @@ async function obtenerDuracionVideo(input, fallback = DURACION_MAXIMA) {
       try { child.kill('SIGTERM'); } catch {}
       killTimer = setTimeout(() => { if (child.exitCode === null && child.signalCode === null) { try { child.kill('SIGKILL'); } catch {} } }, 800);
       killTimer.unref?.();
-    }, 10000);
+    }, 4000);
     child.stdout.on('data', chunk => { if (salida.length < 100) salida += chunk.toString(); });
     child.on('error', () => { spawnError = true; });
     child.on('close', code => {
@@ -79,7 +79,7 @@ async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes =
     { fps: 2, resolucion: 64, calidad: 5 }
   ];
   const vistos = new Set();
-  const limiteTiempo = Date.now() + 27000;
+  const limiteTiempo = Date.now() + 18000;
   let intentos = 0;
   let ultimoTamano = 0;
   let ultimoError = '';
@@ -100,7 +100,7 @@ async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes =
         '-loop', '0', '-c:v', 'libwebp', '-lossless', '0',
         '-q:v', String(perfil.calidad), '-compression_level', '1',
         '-threads', '2', temporal
-      ], Math.min(18000, restante));
+      ], Math.min(12000, restante));
       const bytes = fs.statSync(temporal).size;
       ultimoTamano = bytes;
       if (bytes >= 1024 && bytes <= limiteBytes) {
