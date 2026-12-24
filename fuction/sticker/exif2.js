@@ -6,7 +6,7 @@ const webp = require("node-webpmux")
 const path = require("path")
 
 
-const MAX_STICKER_BYTES = 2 * 1024 * 1024;
+const MAX_STICKER_BYTES = 1024 * 1024;
 
 async function convertToWebpWithinLimit(media, inputExtension, fps) {
     const tmpFileOut = path.join(tmpdir(), `${Crypto.randomBytes(6).readUIntLE(0, 6).toString(36)}.webp`);
@@ -41,7 +41,7 @@ async function convertToWebpWithinLimit(media, inputExtension, fps) {
         }
 
         if (!best) {
-            throw new Error('No se pudo generar el sticker dentro del límite máximo de 2 MB.');
+            throw new Error('No se pudo generar el sticker dentro del límite máximo de 1 MB.');
         }
         return best;
     } finally {
