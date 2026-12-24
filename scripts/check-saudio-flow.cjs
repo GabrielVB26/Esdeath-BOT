@@ -7,6 +7,7 @@ const menu = fs.readFileSync(path.join(root, 'settings/Bot/Js/menu.js'), 'utf8')
 const sound = fs.readFileSync(path.join(root, 'fuction/sticker/sound.js'), 'utf8');
 const saudio = index.slice(index.indexOf("case 'saudio': {"), index.indexOf("case 'audio': {"));
 const audio = index.slice(index.indexOf("case 'audio': {"), index.indexOf("case 's2': {"));
+const s2 = index.slice(index.indexOf("case 's2': {"), index.indexOf("case 's':\ncase 'sticker':"));
 const assert = (condition, message) => { if (!condition) throw new Error(message); };
 assert(saudio.includes("ctx?.quotedMessage?.stickerMessage"), '.saudio debe seleccionar un sticker citado');
 assert(saudio.includes('seleccionado') && saudio.includes('`.audio`'), '.saudio debe indicar que el siguiente paso es .audio');
@@ -22,7 +23,7 @@ assert(sound.includes('function obtenerDuracionWebP('), 'El procesador debe medi
 assert(sound.includes('duracion = obtenerDuracionWebP(webp)'), 'El audio añadido debe ajustarse a la duración de la animación seleccionada');
 assert(sound.includes('const duracionSticker = obtenerDuracionWebP(webp)'), 'El audio de .s2 debe ajustarse a la duración real de los fotogramas WebP');
 assert(sound.includes('asetpts=PTS-STARTPTS,aresample=48000,apad=whole_dur='), 'El audio debe comenzar desde cero y completar el intervalo de la animación');
-assert(!audio.includes('seconds: 30') && !index.includes('sonido de máximo 30 segundos') && !index.includes('sonido debe durar 30 segundos'), 'Los comandos de sticker sonoro no deben conservar el límite anterior');
+assert(!audio.includes('seconds: 30') && !s2.includes('30 segundos') && !s2.includes('seconds: 30'), 'Los comandos de sticker sonoro no deben conservar el límite anterior');
 assert(sound.includes('const MAX_SOUND_BYTES = 1024 * 1024'), 'El límite de sonido debe ser 1 MB');
 assert(sound.includes('stickerStat.size + audioStat.size > MAX_SOUND_BYTES'), 'El límite debe comprobar el tamaño final combinado');
 assert(sound.includes("json['sound-sha256'] = soundSha256"), 'El WebP debe llevar el hash SHA-256 del audio actual.');
