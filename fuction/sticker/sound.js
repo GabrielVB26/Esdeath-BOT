@@ -317,7 +317,7 @@ async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes =
     else if (presupuesto >= 0.32) principal = { fps: 5, resolucion: 256, calidad: 38 };
     else principal = { fps: 4, resolucion: 192, calidad: 28 };
   } else if (pesoOriginal <= 1024 * 1024) {
-    // Perfil estándar rápido para orígenes livianos; se mejora si queda margen.
+    // Perfil estándar rápido para orígenes livianos; solo se reduce si excede el límite.
     principal = { fps: 15, resolucion: 512, calidad: 82 };
   } else if (segundos <= 6) principal = { fps: 15, resolucion: 512, calidad: 82 };
   else if (segundos <= 12) principal = { fps: 12, resolucion: 480, calidad: 76 };
@@ -352,28 +352,12 @@ async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes =
       if (!generado) throw new Error(`WebP inválido o demasiado pequeño: ${ultimoBytes} bytes`);
 
       if (ultimoBytes <= limiteBytes) {
-        const distancia = Math.abs(objetivoBytes - ultimoBytes);
-        if (!mejor || distancia < mejor.distancia) {
-          const copia = `${output}.${intento}.best.tmp.webp`;
-          // Cada candidato usa una ruta propia: copiar primero y borrar después
-          // sobre la misma ruta eliminaba también el archivo recién copiado.
-          fs.copyFileSync(temporal, copia);
-          if (mejor?.path) fs.rmSync(mejor.path, { force: true });
-          mejor = { path: copia, bytes: ultimoBytes, perfil: { ...perfil }, distancia };
-        }
-        // Ya está dentro de la zona útil: no gastar otra conversión.
-        if (ultimoBytes >= objetivoBytes * 0.97) break;
-
-        // Si quedó muy por debajo, usar el tamaño real para elevar calidad,
-        // resolución y FPS de forma controlada, sin superar los máximos.
-        const factor = Math.max(1.06, Math.min(1.24, Math.sqrt(objetivoBytes / ultimoBytes)));
-        const siguiente = {
-          fps: Math.min(15, Math.max(perfil.fps + 1, Math.round(perfil.fps * Math.min(1.16, factor)))),
-          resolucion: Math.min(512, Math.max(perfil.resolucion + 16, Math.round(perfil.resolucion * factor / 2) * 2)),
-          calidad: Math.min(90, Math.max(perfil.calidad + 4, Math.round(perfil.calidad + (factor - 1) * 35)))
-        };
-        if (siguiente.fps === perfil.fps && siguiente.resolucion === perfil.resolucion && siguiente.calidad === perfil.calidad) break;
-        perfil = siguiente;
+        const copia = `${output}.${intento}.best.tmp.webp`;
+        // Si ya cumple el presupuesto, conservarlo y terminar sin reconversiones.
+        fs.copyFileSync(temporal, copia);
+        if (mejor?.path) fs.rmSync(mejor.path, { force: true });
+        mejor = { path: copia, bytes: ultimoBytes, perfil: { ...perfil } };
+        break;
       } else {
         // Si excede el presupuesto, reducir según el exceso observado en el
         // WebP real; nunca según el peso original del vídeo.
