@@ -69,7 +69,7 @@ async function encolarStickerImagen(sock, chatJid, imageMessage, quoted, options
   const cleanupDir = cola.obtenerDirectorioTrabajo(id);
   const inputPath = path.join(cleanupDir, 'imagen.bin');
   const payload = serializar({ chatJid, imageMessage: Buffer.isBuffer(imageMessage) ? null : imageMessage, inputPath: Buffer.isBuffer(imageMessage) ? inputPath : null, quoted, options });
-  return cola.encolarTrabajoPersistente('sticker-image', payload, async () => {
+  return cola.encolarTrabajoImagenPersistente('sticker-image', payload, async () => {
     let imageBuffer;
     if (Buffer.isBuffer(imageMessage)) { imageBuffer = imageMessage; fs.writeFileSync(inputPath, imageBuffer); }
     else { imageBuffer = await prepararImagen(payload); fs.writeFileSync(inputPath, imageBuffer); }
