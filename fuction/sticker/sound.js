@@ -141,19 +141,17 @@ async function obtenerDuracionVideo(input, fallback = MAX_SECONDS) {
 }
 
 async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes = MAX_SOUND_BYTES) {
-  // Conversión directa: calcula un perfil inicial según el presupuesto real
-  // (incluido el espacio reservado al audio en .s2) y evita el muestreo lento.
+  // El presupuesto incluye el audio de .s2 y reserva margen para metadatos.
   const limiteBytes = Math.max(32 * 1024, maxBytes - 16 * 1024);
   const presupuestoRelativo = (limiteBytes / (1024 * 1024)) * (30 / Math.max(1, duracion));
   const factorPresupuesto = Math.max(0.55, Math.min(1, presupuestoRelativo));
   const perfilInicial = {
     fps: Math.max(8, Math.min(30, Math.round(30 * Math.sqrt(factorPresupuesto)))),
-    // 512 px aprovecha la resolución habitual de stickers animados de WhatsApp.
     resolucion: 512,
     calidad: Math.max(76, Math.min(90, Math.round(78 + 12 * Math.sqrt(factorPresupuesto))))
   };
 
-  const codificar = async (perfil, destino = output) => {
+  const codificar = async (perfil, destino) => {
     try { fs.rmSync(destino, { force: true }); } catch {}
     await ejecutar([
       '-i', input, '-t', String(duracion), '-an',
@@ -165,38 +163,44 @@ async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes =
     return fs.statSync(destino).size;
   };
 
-  // Primera pasada con calidad alta y el presupuesto completo disponible.
-  let perfilFinal = perfilInicial;
-  let bytesFinales = await codificar(perfilInicial);
-  let intentos = 1;
+  // Primero se intenta la máxima calidad y fluidez. Solo se sacrifican FPS
+  // después de haber reducido resolución y calidad sin conseguir entrar.
+  const perfiles = [
+    perfilInicial,
+    { fps: perfilInicial.fps, resolucion: 384, calidad: Math.min(68, perfilInicial.calidad - 10) },
+    { fps: perfilInicial.fps, resolucion: 320, calidad: Math.min(58, perfilInicial.calidad - 20) },
+    { fps: Math.min(perfilInicial.fps, 24), resolucion: 320, calidad: 48 },
+    { fps: Math.min(perfilInicial.fps, 20), resolucion: 320, calidad: 42 },
+    { fps: Math.min(perfilInicial.fps, 15), resolucion: 320, calidad: 38 },
+    { fps: Math.min(perfilInicial.fps, 12), resolucion: 256, calidad: 38 }
+  ];
 
-  // Solo si se excede el límite se hace una corrección calculada a partir
-  // del exceso real. No se vuelve a codificar para "rellenar" el tamaño.
-  if (bytesFinales > limiteBytes) {
-    const relacion = limiteBytes / bytesFinales;
-    const reduccion = Math.log2(1 / Math.max(0.01, relacion));
-    const perfilRespaldo = {
-      fps: perfilInicial.fps,
-      resolucion: relacion < 0.65 ? 320 : relacion < 0.85 ? 384 : 512,
-      calidad: Math.max(38, Math.min(perfilInicial.calidad - 6,
-        Math.round(perfilInicial.calidad - reduccion * 18 - (1 - relacion) * 14)))
-    };
-    const respaldo = `${output}.retry.webp`;
-    try {
-      const bytesRespaldo = await codificar(perfilRespaldo, respaldo);
+  const respaldo = `${output}.retry.webp`;
+  let perfilFinal = null;
+  let bytesFinales = 0;
+  let intentos = 0;
+  try {
+    for (let i = 0; i < perfiles.length; i++) {
+      const perfil = perfiles[i];
+      const destino = i === 0 ? output : respaldo;
+      const bytes = await codificar(perfil, destino);
       intentos++;
-      if (bytesRespaldo <= limiteBytes) {
-        fs.renameSync(respaldo, output);
-        perfilFinal = perfilRespaldo;
-        bytesFinales = bytesRespaldo;
+
+      if (bytes >= 1024 && bytes <= limiteBytes) {
+        if (destino !== output) {
+          fs.rmSync(output, { force: true });
+          fs.renameSync(respaldo, output);
+        }
+        perfilFinal = perfil;
+        bytesFinales = bytes;
+        break;
       }
-    } finally {
-      try { fs.rmSync(respaldo, { force: true }); } catch {}
     }
+  } finally {
+    try { fs.rmSync(respaldo, { force: true }); } catch {}
   }
 
-  if (bytesFinales < 1024) throw new Error('No se pudo generar un WebP válido para el sticker.');
-  if (bytesFinales > limiteBytes) throw new Error('No se pudo reducir el sticker al límite compatible de WhatsApp.');
+  if (!perfilFinal) throw new Error('No se pudo reducir el sticker al límite compatible de WhatsApp.');
   return { bytes: bytesFinales, perfil: perfilFinal, intentos, analisisCorrecto: false };
 }
 function leerVarint(buffer, state) {
