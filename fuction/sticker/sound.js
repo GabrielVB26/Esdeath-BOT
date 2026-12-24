@@ -18,7 +18,7 @@ const webpMux = require('node-webpmux');
 const AUDIO_MIMETYPE = 'audio/ogg; codecs=opus';
 const MAX_SECONDS = 30;
 const MAX_VALIDATION_SECONDS = 31;
-const MAX_SOUND_BYTES = 1024 * 1024;
+const MAX_SOUND_BYTES = 2 * 1024 * 1024;
 const STICKER_AUDIO_FIELD = 26;
 const SOUND_WRAPPER_FIELD = 134;
 const FUTURE_PROOF_MESSAGE_FIELD = 1;
@@ -145,10 +145,13 @@ async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes =
   // real por fotograma en muestras distribuidas y elige un escalón antes de
   // codificar el vídeo completo. Las mediciones se ejecutan en serie.
   const limiteBytes = Math.max(32 * 1024, maxBytes - 16 * 1024); // reserva para EXIF y el contenedor final.
-  const calidadLadder = [60, 30, 12];
+  const calidadLadder = [100, 90, 60, 30, 12];
   // Escalera adaptada a nuestro máximo de 320 px y 30 segundos. Primero se
   // intenta conservar resolución/calidad; luego se equilibra fluidez y tamaño.
   const perfiles = [
+    { fps: 15, resolucion: 320, calidad: 100 },
+    { fps: 15, resolucion: 320, calidad: 90 },
+    { fps: 15, resolucion: 320, calidad: 80 },
     { fps: 15, resolucion: 320, calidad: 75 },
     { fps: 15, resolucion: 320, calidad: 60 },
     { fps: 12, resolucion: 320, calidad: 45 },
@@ -416,8 +419,6 @@ async function descargarVideoADisco(videoMessage, destino, downloadContentFromMe
   }
   const stat = fs.statSync(destino);
   if (!stat.size) throw new Error('No se pudo descargar el vídeo.');
-  // Límite preventivo para no aceptar archivos enormes en un servidor pequeño.
-  if (stat.size > 30 * 1024 * 1024) throw new Error('El vídeo supera el límite de 30 MB para proteger el servidor.');
 }
 
 
@@ -464,7 +465,7 @@ async function crearStickerConSonido(sock, chatJid, videoMessage, { quoted, seco
         throw new Error('No se generaron correctamente los archivos multimedia.');
       }
       if (audioStat.size + stickerStat.size > MAX_SOUND_BYTES) {
-        throw new Error('El sticker con sonido supera el límite final de 1 MB.');
+        throw new Error('El sticker con sonido supera el límite final de 2 MB.');
       }
     }
     if (cacheValida) {
@@ -506,7 +507,7 @@ async function crearStickerConSonido(sock, chatJid, videoMessage, { quoted, seco
       );
       await aplicarMetadatosSticker(webp, { packname, author, categories });
       const stickerStat = fs.statSync(webp);
-      if (stickerStat.size + audioStat.size > MAX_SOUND_BYTES) throw new Error('El sticker con sonido supera el límite final de 1 MB.');
+      if (stickerStat.size + audioStat.size > MAX_SOUND_BYTES) throw new Error('El sticker con sonido supera el límite final de 2 MB.');
       if (audioStat.size < 1024 || stickerStat.size < 1024) throw new Error('No se generaron correctamente los archivos multimedia.');
 
       if (cacheDir) {
@@ -524,7 +525,7 @@ async function crearStickerConSonido(sock, chatJid, videoMessage, { quoted, seco
 
     const audioStat = fs.statSync(ogg);
     const stickerStat = fs.statSync(webp);
-    if (stickerStat.size + audioStat.size > MAX_SOUND_BYTES) throw new Error('El sticker con sonido supera el límite final de 1 MB.');
+    if (stickerStat.size + audioStat.size > MAX_SOUND_BYTES) throw new Error('El sticker con sonido supera el límite final de 2 MB.');
 
     // Al reemplazar el sonido, el hash EXIF anterior queda obsoleto. Se calcula
     // sobre el Ogg/Opus sin cifrar y se escribe en el WebP antes de subir ambos.
@@ -533,7 +534,7 @@ async function crearStickerConSonido(sock, chatJid, videoMessage, { quoted, seco
     audioParaHash.fill(0);
     await aplicarMetadatosSticker(webp, { packname, author, categories, soundSha256 });
     const stickerFinalStat = fs.statSync(webp);
-    if (stickerFinalStat.size + audioStat.size > MAX_SOUND_BYTES) throw new Error('El sticker con sonido supera el límite final de 1 MB.');
+    if (stickerFinalStat.size + audioStat.size > MAX_SOUND_BYTES) throw new Error('El sticker con sonido supera el límite final de 2 MB.');
 
     // Los únicos búferes en RAM son los dos archivos finales, ya pequeños y acotados.
     const audioBuffer = fs.readFileSync(ogg);
@@ -619,8 +620,8 @@ async function prepararVideoSonido(videoMessage, cleanupDir) {
   // mensaje que en realidad es solo un objeto con __localPath.
   if (videoMessage?.__localPath) {
     const stat = await fs.promises.stat(videoMessage.__localPath);
-    if (!stat.isFile() || !stat.size || stat.size > 30 * 1024 * 1024) {
-      throw new Error('El archivo multimedia local está vacío o supera el límite de 30 MB.');
+    if (!stat.isFile() || !stat.size) {
+      throw new Error('El archivo multimedia local está vacío.');
     }
     return { __localPath: videoMessage.__localPath };
   }
@@ -630,7 +631,7 @@ async function prepararVideoSonido(videoMessage, cleanupDir) {
   const stream = await downloadContentFromMessage(videoMessage, 'video');
   await pipeline(stream, fs.createWriteStream(videoPath, { flags: 'wx' }));
   const stat = await fs.promises.stat(videoPath);
-  if (!stat.size || stat.size > 30 * 1024 * 1024) throw new Error('El archivo multimedia está vacío o supera el límite de 30 MB.');
+  if (!stat.size) throw new Error('El archivo multimedia está vacío.');
   return { __localPath: videoPath };
 }
 cola.registrarRecuperador('sticker-sound', async (payload, contexto) => {
