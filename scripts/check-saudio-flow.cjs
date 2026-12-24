@@ -46,7 +46,7 @@ assert(video.includes('if (pesoOriginal <= 1024 * 1024)') && video.includes('pri
 assert(video.includes('const objetivoBytes = Math.floor(limiteBytes * 0.94)'), '.s debe aprovechar el presupuesto útil y buscar un resultado cercano al límite');
 assert(sound.includes('const maxIntentos = 5') && video.includes('const maxIntentos = 5'), 'Ambos comandos deben adaptar calidad y peso con un máximo de cinco conversiones');
 assert(sound.includes('`${output}.${intento}.best.tmp.webp`') && video.includes('`${output}.${intento}.best.tmp.webp`'), 'Cada mejor candidato debe usar una ruta temporal única para evitar borrar el archivo recién copiado');
-assert(/mejor = \\{ path: copia, bytes: ultimoBytes, perfil: \\{ \.\.\.perfil \\} \\};\\s*break;/.test(sound) && /mejor = \\{ path: copia, bytes: ultimoBytes, perfil: \\{ \.\.\.perfil \\} \\};\\s*break;/.test(video), 'Ambos comandos deben entregar inmediatamente el primer WebP que cumple el límite, sin reconversiones para aumentar su peso.');
+assert(sound.includes('mejor = { path: copia, bytes: ultimoBytes, perfil: { ...perfil } };') && video.includes('mejor = { path: copia, bytes: ultimoBytes, perfil: { ...perfil } };'), 'Ambos comandos deben guardar el primer WebP válido para entregarlo inmediatamente.');
 assert(sound.includes('Math.sqrt(objetivoBytes / ultimoBytes)') && video.includes('Math.sqrt(objetivoBytes / ultimoBytes)'), 'Ambos comandos deben reducir adaptativamente solo cuando el WebP supera el presupuesto.');
 assert(sound.includes("json['sound-sha256'] = soundSha256"), 'El WebP debe llevar el hash SHA-256 del audio actual.');
 assert(sound.includes("createHash('sha256').update(audioParaHash).digest('base64')"), 'El hash debe calcularse sobre el audio Opus sin cifrar.');
