@@ -159,7 +159,7 @@ function obtenerDuracionWebP(stickerPath) {
   }
 }
 
-async async function obtenerDuracionPistaAudio(input) {
+async function obtenerDuracionPistaAudio(input) {
   return new Promise((resolve, reject) => {
     const child = registrarProceso(spawn('ffprobe', [
       '-v', 'error', '-select_streams', 'a:0', '-show_packets',
