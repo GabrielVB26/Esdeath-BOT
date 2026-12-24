@@ -354,7 +354,9 @@ async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes =
       if (ultimoBytes <= limiteBytes) {
         const distancia = Math.abs(objetivoBytes - ultimoBytes);
         if (!mejor || distancia < mejor.distancia) {
-          const copia = `${output}.best.tmp.webp`;
+          const copia = `${output}.${intento}.best.tmp.webp`;
+          // Cada candidato usa una ruta propia: copiar primero y borrar después
+          // sobre la misma ruta eliminaba también el archivo recién copiado.
           fs.copyFileSync(temporal, copia);
           if (mejor?.path) fs.rmSync(mejor.path, { force: true });
           mejor = { path: copia, bytes: ultimoBytes, perfil: { ...perfil }, distancia };
