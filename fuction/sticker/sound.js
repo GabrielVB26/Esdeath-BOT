@@ -118,8 +118,11 @@ function ejecutarFFmpeg(args, { bin = 'ffmpeg', timeoutMs = 90000 } = {}) {
 
 async function comprobarSincronizacionSticker(stickerPath, audioPath) {
   const duracionSticker = obtenerDuracionWebP(stickerPath);
-  const duracionAudio = await obtenerDuracionVideo(audioPath, 0);
-  if (!Number.isFinite(duracionAudio) || duracionAudio <= 0 || Math.abs(duracionSticker - duracionAudio) > 0.05) {
+  // Medir el final real de los paquetes Opus evita falsos desfases por la
+  // duración declarada del contenedor OGG. Se usa la misma tolerancia que
+  // en la validación de la pista original, sin recortar ni rellenar audio.
+  const duracionAudio = await obtenerDuracionPistaAudio(audioPath);
+  if (!Number.isFinite(duracionAudio) || duracionAudio <= 0 || Math.abs(duracionSticker - duracionAudio) > 0.15) {
     throw new Error('El audio y la animación no quedaron sincronizados; vuelve a intentarlo.');
   }
   return duracionSticker;
