@@ -116,6 +116,15 @@ function ejecutarFFmpeg(args, { bin = 'ffmpeg', timeoutMs = 90000 } = {}) {
   });
 }
 
+async function comprobarSincronizacionSticker(stickerPath, audioPath) {
+  const duracionSticker = obtenerDuracionWebP(stickerPath);
+  const duracionAudio = await obtenerDuracionVideo(audioPath, 0);
+  if (!Number.isFinite(duracionAudio) || duracionAudio <= 0 || Math.abs(duracionSticker - duracionAudio) > 0.05) {
+    throw new Error('El audio y la animación no quedaron sincronizados; vuelve a intentarlo.');
+  }
+  return duracionSticker;
+}
+
 function obtenerDuracionWebP(stickerPath) {
   const buffer = fs.readFileSync(stickerPath);
   try {
@@ -353,6 +362,7 @@ async function crearStickerConSonido(sock, chatJid, videoMessage, { quoted, seco
         '-map_metadata', '-1', '-f', 'ogg', ogg
       ], { timeoutMs: 7000 });
       resultado.perfil = { resolucion: 320, fps: 0, calidad: 0 };
+      await comprobarSincronizacionSticker(webp, ogg);
       const audioStat = fs.statSync(ogg);
       const stickerStat = fs.statSync(webp);
       if (audioStat.size < 1024 || stickerStat.size < 1024) {
@@ -367,7 +377,7 @@ async function crearStickerConSonido(sock, chatJid, videoMessage, { quoted, seco
         const meta = JSON.parse(fs.readFileSync(cachedMeta, 'utf8'));
         const total = fs.statSync(cachedWebp).size + fs.statSync(cachedOgg).size;
         if (!Number.isFinite(Number(meta.duracion)) || Number(meta.duracion) <= 0 || total > MAX_SOUND_BYTES || total < 2048) throw new Error('Caché inválida');
-        duracion = Number(meta.duracion);
+        duracion = await comprobarSincronizacionSticker(cachedWebp, cachedOgg);
         resultado.perfil = meta.perfil || resultado.perfil;
         fs.copyFileSync(cachedWebp, webp);
         fs.copyFileSync(cachedOgg, ogg);
@@ -409,12 +419,12 @@ async function crearStickerConSonido(sock, chatJid, videoMessage, { quoted, seco
       }
       await ejecutarFFmpeg([
         '-i', input, '-map', '0:a:0', '-vn',
-        '-af', `asetpts=PTS-STARTPTS,aresample=48000,apad=whole_dur=${duracionSticker}`,
+        '-af', `aresample=48000:first_pts=0,apad=whole_dur=${duracionSticker}`,
         '-t', String(duracionSticker), '-ac', '1', '-ar', '48000',
         '-c:a', 'libopus', '-application', 'voip', '-b:a', '32k',
         '-vbr', 'on', '-frame_duration', '20', '-map_metadata', '-1', '-f', 'ogg', ogg
       ], { timeoutMs: 7000 });
-      duracion = duracionSticker;
+      duracion = await comprobarSincronizacionSticker(webp, ogg);
       const audioAjustadoStat = fs.statSync(ogg);
       await aplicarMetadatosSticker(webp, { packname, author, categories });
       const stickerStat = fs.statSync(webp);
