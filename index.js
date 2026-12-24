@@ -3501,9 +3501,7 @@ case 'sticker':
   var pack = `❄️ Esdeath-BOT\n👤 Solicitado por: ${pushname}`
 
   if(boij2){
-    const estado = require('./fuction/sticker/processing-queue.cjs').obtenerEstadoCola();
-    const posicion = estado.enEspera + (estado.procesando ? 1 : 0) + 1;
-    enviar(`❄️ *Creando sticker, espera un momento...${posicion > 1 ? ` (Puesto ${formatoNumeroVE(posicion, 0)})` : ''}*`)
+    enviar('❄️ *Creando sticker, espera un momento...*')
     try {
       let encmediaa = await encolarStickerImagen(sock, from, boij2, info, { packname:pack})
       await DLT_FL(encmediaa)
