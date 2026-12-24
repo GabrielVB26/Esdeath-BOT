@@ -68,7 +68,7 @@ async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes =
   const presupuestoRelativo = (limiteBytes / (1024 * 1024)) * (30 / Math.max(1, duracion));
   const factorPresupuesto = Math.max(0.55, Math.min(1, presupuestoRelativo));
   const perfilInicial = {
-    fps: Math.max(8, Math.min(15, Math.round(15 * Math.sqrt(factorPresupuesto)))),
+    fps: Math.max(8, Math.min(20, Math.round(20 * Math.sqrt(factorPresupuesto)))),
     // 512 px aprovecha la resolución habitual de stickers animados de WhatsApp.
     resolucion: 512,
     calidad: Math.max(76, Math.min(90, Math.round(78 + 12 * Math.sqrt(factorPresupuesto))))
