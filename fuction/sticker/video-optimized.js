@@ -62,8 +62,8 @@ async function obtenerDuracionVideo(input, fallback = DURACION_MAXIMA) {
 }
 
 async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes = 1024 * 1024) {
-  // Prioriza nitidez y resolución; solo reduce el perfil según el exceso real.
-  // Se limita el número de codificaciones para proteger el tiempo y los recursos.
+  // Mantiene calidad alta y sigue reduciendo el perfil hasta cumplir el presupuesto.
+  // No limita artificialmente el número de intentos: los perfiles restantes son el respaldo.
   const limiteBytes = Math.max(24 * 1024, maxBytes - 24 * 1024);
   const perfiles = [
     { fps: 15, resolucion: 512, calidad: 82 },
@@ -75,11 +75,15 @@ async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes =
     { fps: 12, resolucion: 480, calidad: 50 },
     { fps: 10, resolucion: 448, calidad: 44 },
     { fps: 8, resolucion: 384, calidad: 38 },
-    { fps: 8, resolucion: 320, calidad: 32 }
+    { fps: 8, resolucion: 320, calidad: 32 },
+    { fps: 6, resolucion: 256, calidad: 24 },
+    { fps: 4, resolucion: 160, calidad: 12 },
+    { fps: 2, resolucion: 96, calidad: 5 },
+    { fps: 1, resolucion: 64, calidad: 1 }
   ];
   let indice = 0, bytes = 0, intentos = 0, ultimoError = '';
 
-  while (indice < perfiles.length && intentos < 4) {
+  while (indice < perfiles.length) {
     const perfil = perfiles[indice];
     const temporal = `${output}.${intentos}.tmp.webp`;
     intentos++;
@@ -91,7 +95,7 @@ async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes =
         '-loop', '0', '-c:v', 'libwebp', '-lossless', '0',
         '-q:v', String(perfil.calidad), '-compression_level', '2',
         '-threads', '2', temporal
-      ], 90000);
+      ], 30000);
       bytes = fs.statSync(temporal).size;
       if (bytes >= 1024 && bytes <= limiteBytes) {
         fs.renameSync(temporal, output);
@@ -100,10 +104,9 @@ async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes =
 
       ultimoError = `el WebP generado ocupó ${bytes} bytes`;
       if (bytes > limiteBytes) {
-        // Exceso pequeño: bajar un escalón. Exceso grande: avanzar como máximo
-        // tres escalones, evitando saltar directamente a perfiles de baja calidad.
+        // Solo salta dos perfiles ante excesos muy grandes; nunca agota intentos por un tope fijo.
         const exceso = bytes / limiteBytes;
-        indice += exceso > 1.45 ? 3 : exceso > 1.20 ? 2 : 1;
+        indice += exceso > 1.8 ? 2 : 1;
       } else {
         indice++;
       }
