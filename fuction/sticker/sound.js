@@ -294,7 +294,9 @@ async function crearStickerConSonido(sock, chatJid, videoMessage, { quoted, seco
       if (!Number.isFinite(duracionOriginal) || duracionOriginal <= 0) {
         throw new Error('No se pudo determinar la duración del audio.');
       }
-      duracion = duracionOriginal;
+      // Los audios seleccionados pueden tener cualquier duración, pero el sticker sonoro admite como máximo 30 segundos.
+      // Se conserva el WebP original y solo se convierte/recorta la pista de audio a Opus.
+      duracion = Math.min(MAX_SECONDS, duracionOriginal);
       await ejecutarFFmpeg([
         '-i', videoMessage.__localAudioPath, '-map', '0:a:0', '-vn',
         '-af', 'aresample=48000:async=1:first_pts=0', '-t', String(duracion),
