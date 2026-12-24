@@ -2441,15 +2441,22 @@ break;
 
 // Comandos públicos para compartir el proyecto.
 case 'serbot': case 'code': case 'repositorio': {
-  return enviar(`❄️ *ESDEATH-BOT*
-
-💻 *Repositorio oficial*
-
-Entra en nuestro enlace y busca *Esdeath-BOT*. Allí encontrarás las instrucciones y los detalles para instalar y utilizar el bot.
-
-⭐ ¡No olvides dejarnos tu estrella!
-
-🔗 https://linktr.ee/venebots_oficial`);
+  return enviar(`╭─〔 ❄️ ESDEATH-BOT 〕
+│
+│ 💻 *Repositorio oficial*
+│
+│ Entra en nuestro enlace
+│ y busca *Esdeath-BOT*.
+│ Allí encontrarás todo lo
+│ necesario para instalarlo
+│ y utilizarlo.
+│
+│ ⭐ ¡Déjanos tu estrella!
+│
+│ 🔗 https://linktr.ee/
+│ venebots_oficial
+│
+╰────────────────────`);
 }
 break;
 
