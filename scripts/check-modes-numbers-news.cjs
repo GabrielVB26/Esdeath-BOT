@@ -37,7 +37,7 @@ assert.match(source, /const numeroVE = '\[\+\-\]\?\(\?:\\\\d\{1,3\}/,
 assert.match(source, /noticias_diarias\.json/);
 assert.match(source, /estadoNoticias\.groups\?\.\[from\] === diaCaracas/);
 assert.match(source, /estadoNoticias\.groups\[from\] = diaCaracas/);
-assert.ok(source.includes('RESUMEN INFORMATIVO') && source.includes('NOTICIA ${String(i + 1).padStart'), 'Las noticias deben usar un encabezado y bloques numerados.');
+assert.ok(source.includes('ESDEATH-BOT · NOTICIAS') && source.includes('NOTICIA ${String(i + 1).padStart'), 'Las noticias deben usar el encabezado actual de Esdeath-BOT y bloques numerados.');
 assert.match(source, /const source = get\('source'\) \|\| 'Fuente no identificada'/);
 assert.match(source, /score: x\.score \+ Math\.min\(2, x\.fuentes\.size - 1\)/,
   'Las noticias deben ponderar impacto y coincidencia entre fuentes');
