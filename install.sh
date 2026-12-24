@@ -64,7 +64,7 @@ if [[ "$SOURCE_DIR" != "$TARGET_DIR" ]]; then
   find "$TARGET_DIR" -mindepth 1 -maxdepth 1 ! -name node_modules -exec rm -rf -- {} +
   tar -C "$SOURCE_DIR" --exclude='./.git' --exclude='./node_modules' -cf - . | tar -C "$TARGET_DIR" -xf -
 
-  for item in "settings/Grupo/Json" "settings/settings.json" "settings/estadoBot.json" "session" ".env" "README.md" ".esdeath-update-commit"; do
+  for item in "settings/Grupo/Json" "settings/cache" "settings/settings.json" "settings/estadoBot.json" "session" ".env" "README.md" ".esdeath-update-commit"; do
     if [[ -e "$BACKUP_PROJECT/$item" ]]; then
       rm -rf "$TARGET_DIR/$item"
       mkdir -p "$TARGET_DIR/$(dirname "$item")"
@@ -79,7 +79,7 @@ if [[ "$INSTALL_HAS_NODE_MODULES" -eq 0 ]]; then
 else
   echo "❄️ Conservando las dependencias existentes."
 fi
-npm run check >/dev/null
+npm run check:install >/dev/null
 CHANGED=0
 
 echo "✅ Instalación/actualización completada."
