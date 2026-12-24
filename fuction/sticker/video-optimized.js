@@ -56,7 +56,7 @@ async function obtenerDuracionVideo(input, fallback = DURACION_MAXIMA) {
     child.on('close', code => {
       clearTimeout(timer); if (killTimer) clearTimeout(killTimer);
       const valor = Number.parseFloat(salida.trim());
-      resolve(!timedOut && !spawnError && code === 0 && Number.isFinite(valor) && valor > 0 ? Math.min(DURACION_MAXIMA, valor) : fallback);
+      resolve(!timedOut && !spawnError && code === 0 && Number.isFinite(valor) && valor > 0 ? valor : fallback);
     });
   });
 }
