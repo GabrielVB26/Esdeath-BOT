@@ -463,8 +463,8 @@ async function crearStickerConSonido(sock, chatJid, videoMessage, { quoted, seco
         ejecutarFFmpeg(args, { timeoutMs: timeoutMs || 90000 }), presupuestoWebP, true
       );
       // La duración real de los fotogramas WebP es la referencia final.
-      // Reajustar el Opus a ese mismo intervalo evita desfases acumulados
-      // por el redondeo de fotogramas del codificador de animación.
+      // Se valida contra la pista Opus extraída sin volver a codificarla,
+      // rellenarla con silencio ni recortarla para forzar una coincidencia.
       const duracionSticker = obtenerDuracionWebP(webp);
       if (duracionSticker > MAX_VALIDATION_SECONDS) {
         throw new Error('La animación del sticker debe durar 32 segundos o menos.');
