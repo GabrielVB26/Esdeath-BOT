@@ -50,7 +50,7 @@ if (!packageData || typeof packageData !== 'object' || Array.isArray(packageData
 
 const engineRequirement = packageData.engines?.node;
 const minimumNodeVersion = typeof engineRequirement === 'string'
-  ? engineRequirement.match(/>=\\s*(\\d+)/)
+  ? engineRequirement.match(/>=\s*(\d+)/)
   : null;
 if (minimumNodeVersion && Number(process.versions.node.split('.')[0]) < Number(minimumNodeVersion[1])) {
   throw new Error('La versión de Node.js no cumple el requisito declarado en package.json: ' + engineRequirement);
