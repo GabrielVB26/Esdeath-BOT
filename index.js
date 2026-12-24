@@ -2061,10 +2061,14 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
     let mensajeCarga = null;
     let frameCarga = 0;
     let editandoCarga = false;
+    let textoCargaActual = '🔎 *Buscando nuevas actualizaciones...*';
+    let inicioBusqueda = 0;
     const inicioComprobacion = Date.now();
+    const esperar = (ms) => new Promise(resolve => setTimeout(resolve, ms));
     const esperarMinimoAnimacion = async () => {
-      const restante = 5000 - (Date.now() - inicioComprobacion);
-      if (restante > 0) await new Promise(resolve => setTimeout(resolve, restante));
+      const inicio = inicioBusqueda || inicioComprobacion;
+      const restante = 5000 - (Date.now() - inicio);
+      if (restante > 0) await esperar(restante);
     };
     const ejecutarComando = (comando, argumentos, opciones = {}) => new Promise((resolve, reject) => {
       const proceso = spawn(comando, argumentos, { cwd: opciones.cwd || cwd, env: process.env, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -2080,7 +2084,7 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
       proceso.once('close', codigo => { if (finalizado) return; finalizado = true; if (timeout) clearTimeout(timeout); if (codigo === 0) resolve({ stdout, stderr }); else reject(new Error(`${comando} terminó con código ${codigo}: ${(stderr || stdout).slice(-3000)}`)); });
     });
     const framesCarga = ['░░░░░░░░░░░░░░░░░░', '████░░░░░░░░░░░░░░', '████████░░░░░░░░░░', '████████████░░░░░░', '████████████████████', '░░░░░░░░░░░░░░░░░░'];
-    const textoCarga = () => '❄️ Buscando actualizaciones...\n\n' + framesCarga[frameCarga % framesCarga.length];
+    const textoCarga = () => textoCargaActual + '\n\n' + framesCarga[frameCarga % framesCarga.length];
     const editarCarga = async () => {
       if (!mensajeCarga || editandoCarga) return;
       editandoCarga = true;
@@ -2187,6 +2191,7 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
 
       globalThis.__ESDEATH_UPDATE_IN_PROGRESS = true;
       mensajeCarga = await sock.sendMessage(from, { text: textoCarga() }, { quoted: info });
+      inicioBusqueda = Date.now();
       animacionTimer = setInterval(() => { frameCarga++; void editarCarga(); }, 850);
 
       // Modo de mantenimiento: se impide iniciar nuevos trabajos y se deja
@@ -2244,15 +2249,18 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
       try { local = fs.readFileSync(path.join(cwd, '.esdeath-update-commit'), 'utf8').trim(); } catch {}
       if (local && local === remoto) {
         await esperarMinimoAnimacion();
-        await editarMensajeCarga('☑️ *ESDEATH-BOT ESTÁ AL DÍA*\n\nNo hay nuevas actualizaciones.');
+        await editarMensajeCarga('☑️ *¡Todo está actualizado!*\n\nYa tienes la versión más reciente del bot.');
+        await esperar(5000);
         return;
       }
 
       await esperarMinimoAnimacion();
-      await editarMensajeCarga('❄️ *Actualización disponible.*\n\nPreparando la nueva versión...');
+      await editarMensajeCarga('📦 *¡Hay una nueva actualización!*\n\nEstoy preparando los cambios...');
+      await esperar(3000);
 
-      // .update incorpora los archivos del repositorio y conserva node_modules.
-      await editarMensajeCarga('❄️ *Aplicando actualización...*\n\nIncorporando los cambios del repositorio.');
+      // Mostrar la etapa de aplicación durante 4 segundos antes de modificar archivos.
+      await editarMensajeCarga('⚙️ *Actualizando el bot...*\n\nEsto puede tardar unos momentos.');
+      await esperar(4000);
 
       // Copia de seguridad del código y datos locales antes de reemplazar archivos.
       fs.mkdirSync(backupDir, { recursive: true });
@@ -2295,10 +2303,20 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
         createdAt: new Date().toISOString(),
         expiresAt: Date.now() + 24 * 60 * 60 * 1000,
         messageKey: mensajeCarga.key,
-        text: '❄️ *ESDEATH-BOT*\n\n✅ *Actualización completada.*\n🟢 Bot conectado y funcionando.'
+        text: '✅ *¡Actualización completada!*\n\n🟢 El bot está conectado y funcionando.'
       }), 'utf8');
-      // Este estado se confirma en WhatsApp antes de solicitar cualquier apagado.
-      await editarMensajeCarga('✅ Actualización aplicada correctamente.\n\n♻️ Reiniciando el bot...');
+      // Confirmar la instalación y dejar tiempo para leer el resultado.
+      await editarMensajeCarga('📥 *¡Actualización instalada correctamente!*');
+      await esperar(3000);
+
+      // Reutilizar la misma barra de progreso durante 5 segundos antes del reinicio.
+      textoCargaActual = '♻️ *Reiniciando el bot...*';
+      frameCarga = 0;
+      await editarMensajeCarga(textoCarga());
+      animacionTimer = setInterval(() => { frameCarga++; void editarCarga(); }, 850);
+      await esperar(5000);
+      await detenerAnimacionCarga();
+
       // El destino de la confirmación final queda guardado antes de reiniciar.
       // El proceso nuevo la enviará en este mismo grupo tras reconectar WhatsApp.
       reinicioProgramado = true;
