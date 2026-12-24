@@ -17,7 +17,7 @@ const webpMux = require('node-webpmux');
 
 const AUDIO_MIMETYPE = 'audio/ogg; codecs=opus';
 const MAX_SECONDS = 30;
-const MAX_VALIDATION_SECONDS = 31;
+const MAX_VALIDATION_SECONDS = 32;
 const MAX_SOUND_BYTES = 1024 * 1024;
 const STICKER_AUDIO_FIELD = 26;
 const SOUND_WRAPPER_FIELD = 134;
