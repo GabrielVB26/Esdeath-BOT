@@ -16,7 +16,7 @@ assert(audio.includes('encolarStickerConAudio(sock, from, stickerPath, audioMsg,
 assert(sound.includes('function encolarStickerConAudio(') && sound.includes('ejecutarAudioDesdeMensaje'), 'El procesador debe descargar y preparar el audio dentro del trabajo encolado');
 assert(audio.includes('const packname = `❄️ Esdeath-BOT\\n👤 Solicitado por: ${pushname}`'), '.audio debe conservar la misma descripción de Esdeath-BOT y solicitante que .s y .s2');
 assert(!audio.includes("spawn('ffmpeg'"), '.audio no debe generar un MP4 intermedio');
-assert(sound.includes('audioDirecto') && sound.includes('MAX_SECONDS, duracionOriginal'), 'El procesador debe recortar el audio a 30 segundos sin recodificar el sticker');
+assert(sound.includes('audioDirecto') && sound.includes('MAX_VALIDATION_SECONDS, duracionOriginal'), 'El procesador debe recortar el audio a 30 segundos sin recodificar el sticker');
 assert(sound.includes('const MAX_SOUND_BYTES = 1024 * 1024'), 'El límite de sonido debe ser 1 MB');
 assert(sound.includes('stickerStat.size + audioStat.size > MAX_SOUND_BYTES'), 'El límite debe comprobar el tamaño final combinado');
 assert(sound.includes("json['sound-sha256'] = soundSha256"), 'El WebP debe llevar el hash SHA-256 del audio actual.');
