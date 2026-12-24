@@ -156,7 +156,7 @@ async function crearSticker(sock, chatJid, videoMessage, options = {}) {
     const inputStat = fs.statSync(input);
     if (!inputStat.size) throw new Error('No se pudo descargar el vídeo.');
 
-    const duracion = await obtenerDuracionVideo(input, DURACION_MAXIMA);
+    const duracion = await obtenerDuracionVideo(input, 0);
     // Margen técnico para diferencias de metadatos; se conserva toda la duración real aceptada.
     if (!Number.isFinite(duracion) || duracion <= 0 || duracion > 32) {
       throw new Error('El vídeo debe durar 30 segundos o menos.');
