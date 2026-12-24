@@ -1090,11 +1090,20 @@ sock.ev.on('group-participants.update', async (anu) => {
       }
 
       if (accionEvento === 'promote') {
-        const reconocimiento = `
-❄️ *¡𝐅𝐄𝐋𝐈𝐂𝐈𝐃𝐀𝐃𝐄𝐒 𝐏𝐎𝐑 𝐓𝐔 𝐏𝐑𝐎𝐌𝐎𝐂𝐈Ó𝐍!*\n
-🪪 *Integrante:* @${String(num).split('@')[0]}\n🌐 *Grupo:* ${grupo}\n
-Ahora formas parte del equipo de administración. ¡Gracias por asumir esta responsabilidad! Te deseamos mucho éxito y contamos con tu apoyo para mantener un ambiente agradable y ordenado. 💙
-`;
+        const reconocimiento = `╭─〔 👑 *NUEVO ADMINISTRADOR* 〕
+│
+│ 🎉 ¡Felicidades, @${String(num).split('@')[0]}!
+│
+│ Has recibido el rango de
+│ *administrador de este grupo*.
+│
+│ 🏷️ *Grupo:* ${grupo}
+│
+│ Gracias por asumir esta
+│ responsabilidad. Te deseamos
+│ mucho éxito en tu nuevo cargo.
+│
+╰─ ❄️ *¡Cuenta con Esdeath!*`;
         try {
           await sock.sendMessage(anu.id, {
             image: { url: getBotImage() },
