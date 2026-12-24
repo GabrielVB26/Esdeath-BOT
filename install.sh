@@ -62,7 +62,7 @@ if [[ "$SOURCE_DIR" != "$TARGET_DIR" ]]; then
 
   # Reinstalar dependencias solo cuando cambie el manifiesto de dependencias.
   if [[ "$INSTALL_HAS_NODE_MODULES" -eq 1 ]]; then
-    if [[ -f "$BACKUP_PROJECT/package-lock.json" && -f "$SOURCE_DIR/package-lock.json" ]] && cmp -s "$BACKUP_PROJECT/package-lock.json" "$SOURCE_DIR/package-lock.json"; then
+    if [[ -f "$BACKUP_PROJECT/package.json" && -f "$SOURCE_DIR/package.json" && -f "$BACKUP_PROJECT/package-lock.json" && -f "$SOURCE_DIR/package-lock.json" ]] && cmp -s "$BACKUP_PROJECT/package.json" "$SOURCE_DIR/package.json" && cmp -s "$BACKUP_PROJECT/package-lock.json" "$SOURCE_DIR/package-lock.json"; then
       DEPENDENCIES_CHANGED=0
     elif [[ ! -f "$BACKUP_PROJECT/package-lock.json" && ! -f "$SOURCE_DIR/package-lock.json" && -f "$BACKUP_PROJECT/package.json" && -f "$SOURCE_DIR/package.json" ]] && cmp -s "$BACKUP_PROJECT/package.json" "$SOURCE_DIR/package.json"; then
       DEPENDENCIES_CHANGED=0
