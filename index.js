@@ -2406,7 +2406,7 @@ if (isGroup && !isBot) {
 // Solo se ejecutan los comandos de administración, protección y stickers.
 // Todo comando que no aparezca aquí queda deshabilitado aunque exista código heredado.
 const COMANDOS_ESDEATH_PERMITIDOS = new Set([
-  'opinar', 'dolar', 'bcv', 'euro', 'usdt', 'calcular', 'noticias', 'editwelcome', 'saudio', 'audio', 'tomp3', 'tomp4', 'canal', 'canales', 'salbot', 'link', 'enlace', 'serbot', 'code', 'repositorio', 'update', 'actualizar', 'upgrade', 'seradmin', 'noseradmin', 'banuser', 'desbanuser', 'antispam', 'advertenciasall', 'reiniciaradvertenciasall', 'del', 'abrir', 'cerrar', 'menu', 'help', 'bot', 'botglobal', 'reiniciar', 'infobot', 'ping', 'entra', 'welcome', 'bienvenida', 'bang', 'bangp', 'desbangp', 'desbang', 'desban', 'unban', 'invocar', 'fantasmas', 'ghosts', 'ejecutarfantasmas', 'purga', 'banall', 'anuncio', 'modoadmin', 'etiquetar', 'notify', 'kick', 'ban', 'antilink', 'antilink2', 'toimg', 's', 's2', 'sticker', 'palabras', 'filtro', 'wordfilter', 'mute', 'silenciar', 'unmute', 'desmute', 'desilenciar', 'promote', 'promover', 'demote', 'degradar', 'antifalsos', 'antifake', 'advertir', 'warn', 'advertencias', 'warnings', 'quitaradvertencia', 'delwarn', 'reiniciaradvertencias', 'resetwarn', 'agregarpalabra', 'addword', 'eliminarpalabra', 'delword', 'listaofensivas', 'filterwords'
+  'opinar', 'dolar', 'bcv', 'euro', 'usdt', 'calcular', 'noticias', 'editwelcome', 'saudio', 'audio', 'tomp3', 'tomp4', 'canal', 'canales', 'salbot', 'link', 'enlace', 'serbot', 'code', 'repositorio', 'update', 'actualizar', 'upgrade', 'seradmin', 'noseradmin', 'banuser', 'desbanuser', 'antispam', 'advertenciasall', 'reiniciaradvertenciasall', 'del', 'abrir', 'cerrar', 'menu', 'help', 'bot', 'botglobal', 'reiniciar', 'infobot', 'ping', 'pin', 'entra', 'welcome', 'bienvenida', 'bang', 'bangp', 'desbangp', 'desbang', 'desban', 'unban', 'invocar', 'fantasmas', 'ghosts', 'ejecutarfantasmas', 'purga', 'banall', 'anuncio', 'modoadmin', 'etiquetar', 'notify', 'kick', 'ban', 'antilink', 'antilink2', 'toimg', 's', 's2', 'sticker', 'palabras', 'filtro', 'wordfilter', 'mute', 'silenciar', 'unmute', 'desmute', 'desilenciar', 'promote', 'promover', 'demote', 'degradar', 'antifalsos', 'antifake', 'advertir', 'warn', 'advertencias', 'warnings', 'quitaradvertencia', 'delwarn', 'reiniciaradvertencias', 'resetwarn', 'agregarpalabra', 'addword', 'eliminarpalabra', 'delword', 'listaofensivas', 'filterwords'
 ]);
 if (comando && !COMANDOS_ESDEATH_PERMITIDOS.has(comando)) return;
 
@@ -2426,37 +2426,36 @@ break;
 
 // Comandos públicos para compartir las redes oficiales y el repositorio.
 case 'canal': case 'canales': {
-  return enviar(`╭─〔 📢 VENEBOTS OFICIAL 〕
+  return enviar(`╭─〔 📢 *VENEBOTS OFICIAL* 〕
 │
-│ ❄️ ¡Síguenos!
+│ ❄️ *¡Síguenos!*
 │
-│ 🌐 Todas nuestras redes, canales,
-│ comunidades y repositorios aquí:
+│ Encuentra nuestras redes,
+│ canales, comunidades y
+│ repositorios en un solo lugar.
 │
-│ 🔗 https://linktr.ee/venebots_oficial
-│
-╰────────────`);
+╰────────────────────
+
+🔗 https://linktr.ee/venebots_oficial`);
 }
 break;
 
 // Comandos públicos para compartir el proyecto.
 case 'serbot': case 'code': case 'repositorio': {
-  return enviar(`╭─〔 ❄️ ESDEATH-BOT 〕
+  return enviar(`╭─〔 ❄️ *ESDEATH-BOT* 〕
 │
-│ 💻 *Repositorio oficial*
+│ 💻 *REPOSITORIO OFICIAL*
 │
 │ Entra en nuestro enlace
 │ y busca *Esdeath-BOT*.
-│ Allí encontrarás todo lo
-│ necesario para instalarlo
-│ y utilizarlo.
+│ Allí encontrarás el código
+│ y los archivos del proyecto.
 │
 │ ⭐ ¡Déjanos tu estrella!
 │
-│ 🔗 https://linktr.ee/
-│ venebots_oficial
-│
-╰────────────────────`);
+╰────────────────────
+
+🔗 https://linktr.ee/venebots_oficial`);
 }
 break;
 
@@ -2628,9 +2627,16 @@ case 'noticias': {
     const bloques = unique.map((x,i) => {
       const resumen = x.summary ? `\n${x.summary}` : '';
       const fuente = [...x.fuentes].slice(0, 2).join(' · ');
-      return `╭─〔 📰 *NOTICIA ${String(i + 1).padStart(2, '0')}* 〕\n│ *${x.title}*${resumen}\n│\n╰─ _${fuente}_`;
+      return `╭─〔 📰 *NOTICIA ${String(i + 1).padStart(2, '0')}* 〕\n│\n*${x.title}*${resumen}\n│\n└─ 🗞️ _${fuente}_`;
     });
-    const mensaje = `🌎 *ESDEATH-BOT · RESUMEN INFORMATIVO*\n🇻🇪 *Venezuela y el mundo*\n📅 ${fechaEdicion.charAt(0).toLocaleUpperCase('es') + fechaEdicion.slice(1)}\n━━━━━━━━━━━━━━━━━━\n\n${bloques.join('\n\n') }\n\n━━━━━━━━━━━━━━━━━━\n❄️ _Edición diaria · Máximo 5 noticias_`;
+    const mensaje = `╭─〔 🌎 *ESDEATH-BOT · NOTICIAS* 〕
+│ 🇻🇪 Venezuela y el mundo
+│ 📅 ${fechaEdicion.charAt(0).toLocaleUpperCase('es') + fechaEdicion.slice(1)}
+╰────────────────────
+
+${bloques.join('\n\n')}
+
+❄️ _Edición diaria · Máximo 5 noticias_`;
     await enviar(mensaje);
     estadoNoticias.groups ||= {};
     estadoNoticias.groups[from] = diaCaracas;
@@ -2917,20 +2923,21 @@ break;
 
 //información 
 
-case 'infobot': case 'ping': {
+case 'infobot': case 'ping': case 'pin': {
 let timestamp = speed()
 let latensi = speed() - timestamp
 uptime = process.uptime()
 botinfo = `
-╔═【 ❄️ 𝑬𝒔𝒕𝒂𝒅𝒐 𝒅𝒆 𝒍𝒂 𝑺𝒆𝒅𝒆 】═╗
-⏰  𝐇𝐎𝐑𝐀 »  ${time}
-📅  𝐅𝐄𝐂𝐇𝐀 »  ${data}
-🤖  *BOT* »  Esdeath
-⚡  𝐕𝐄𝐋𝐎𝐂𝐈𝐃𝐀𝐃 »  ${latensi.toLocaleString('es-VE', { minimumFractionDigits: 4, maximumFractionDigits: 4 })} ms
-⏳  𝐆𝐔𝐀𝐑𝐃𝐈𝐀 »  ${runtime(uptime)}
-💾  𝐄𝐍𝐄𝐑𝐆𝐈́𝐀 »  ${(process.memoryUsage().heapUsed / 1024 / 1024).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}MB
-❄️  𝐄𝐒𝐓𝐀𝐃𝐎 »  Lista para la batalla
-╰─────────
+╭─〔 ❄️ *ESTADO DE ESDEATH* 〕
+│
+│ ⏰ *Hora:* ${time}
+│ 📅 *Fecha:* ${data}
+│ 🤖 *Bot:* Esdeath
+│ ⚡ *Velocidad:* ${latensi.toLocaleString('es-VE', { minimumFractionDigits: 4, maximumFractionDigits: 4 })} ms
+│ ⏳ *Activo:* ${runtime(uptime)}
+│ 💾 *Memoria:* ${(process.memoryUsage().heapUsed / 1024 / 1024).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} MB
+│
+╰─ ❄️ *Lista para ayudarte*
 `
 sock.sendMessage(from, { image: { url: getBotImage() }, caption: botinfo }, { quoted: info })
 }
