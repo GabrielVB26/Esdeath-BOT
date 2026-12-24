@@ -67,7 +67,7 @@ async function imageToWebp2(media) {
             await runFFmpeg([
                 '-i', tmpFileIn,
                 '-frames:v', '1',
-                '-vf', `scale=${perfil.resolucion}:${perfil.resolucion}:force_original_aspect_ratio=decrease:flags=fast_bilinear,pad=${perfil.resolucion}:${perfil.resolucion}:(ow-iw)/2:(oh-ih)/2:color=white@0.0,format=yuv420p`,
+                '-vf', `scale=${perfil.resolucion}:${perfil.resolucion}:flags=fast_bilinear,format=yuv420p`,
                 '-c:v', 'libwebp',
                 '-quality', String(perfil.calidad),
                 '-compression_level', '2',
