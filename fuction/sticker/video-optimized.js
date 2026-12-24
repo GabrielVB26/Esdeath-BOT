@@ -10,7 +10,6 @@ const webpMux = require('node-webpmux');
 let baileysPromise;
 const cargarBaileys = () => baileysPromise ||= import('@whiskeysockets/baileys');
 
-const DURACION_MAXIMA = 30;
 const cola = require('./processing-queue.cjs');
 
 function ejecutarFFmpeg(args, timeoutMs = 90000) {
