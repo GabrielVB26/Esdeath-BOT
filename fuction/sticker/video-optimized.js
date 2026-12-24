@@ -61,41 +61,36 @@ async function obtenerDuracionVideo(input, fallback = DURACION_MAXIMA) {
   });
 }
 
-async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes = 1024 * 1024) {
-  // Una conversión principal calculada por duración y presupuesto; un único respaldo.
-  // Así se evita recorrer una escalera de perfiles que vuelve a codificar todo el vídeo.
+async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes = 1024 * 1024, modoSonido = false) {
+  // El presupuesto real se conoce antes de codificar; en .s2 ya se descontó el audio.
   const limiteBytes = Math.max(24 * 1024, maxBytes - 24 * 1024);
   const segundos = Math.max(1, Math.min(30, Number(duracion) || 30));
   const presupuesto = limiteBytes / (1024 * 1024);
   let principal;
 
-  if (segundos <= 6) principal = { fps: 15, resolucion: 512, calidad: 78 };
-  else if (segundos <= 12) principal = { fps: 12, resolucion: 480, calidad: 70 };
-  else if (segundos <= 20) principal = { fps: 10, resolucion: 448, calidad: 62 };
-  else principal = { fps: 8, resolucion: 384, calidad: 54 };
-
-  // En .s2 el audio ya está codificado: se adapta el primer perfil al espacio real restante.
-  if (presupuesto < 0.72) {
-    principal = {
-      fps: Math.max(6, principal.fps - 2),
-      resolucion: Math.min(448, principal.resolucion),
-      calidad: Math.max(42, principal.calidad - 8)
-    };
-  }
-  if (presupuesto < 0.52) {
-    principal = {
-      fps: Math.max(5, principal.fps - 1),
-      resolucion: Math.min(384, principal.resolucion),
-      calidad: Math.max(34, principal.calidad - 8)
-    };
+  if (modoSonido) {
+    if (presupuesto >= 0.82) {
+      if (segundos <= 6) principal = { fps: 15, resolucion: 512, calidad: 76 };
+      else if (segundos <= 12) principal = { fps: 12, resolucion: 448, calidad: 62 };
+      else if (segundos <= 20) principal = { fps: 10, resolucion: 384, calidad: 50 };
+      else principal = { fps: 8, resolucion: 320, calidad: 42 };
+    } else if (presupuesto >= 0.65) principal = { fps: 7, resolucion: 320, calidad: 40 };
+    else if (presupuesto >= 0.48) principal = { fps: 6, resolucion: 256, calidad: 34 };
+    else if (presupuesto >= 0.32) principal = { fps: 5, resolucion: 224, calidad: 28 };
+    else principal = { fps: 4, resolucion: 192, calidad: 22 };
+  } else {
+    if (segundos <= 6) principal = { fps: 15, resolucion: 512, calidad: 78 };
+    else if (segundos <= 12) principal = { fps: 12, resolucion: 480, calidad: 70 };
+    else if (segundos <= 20) principal = { fps: 10, resolucion: 448, calidad: 62 };
+    else principal = { fps: 8, resolucion: 384, calidad: 54 };
   }
 
   const perfiles = [
     principal,
     {
-      fps: Math.max(5, principal.fps - 2),
-      resolucion: Math.max(256, Math.round(principal.resolucion * 0.85 / 2) * 2),
-      calidad: Math.max(28, principal.calidad - 14)
+      fps: Math.max(4, principal.fps - 2),
+      resolucion: Math.max(160, Math.floor(principal.resolucion * 0.78 / 2) * 2),
+      calidad: Math.max(18, principal.calidad - 14)
     }
   ];
   let bytes = 0, ultimoError = '';
@@ -117,14 +112,13 @@ async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes =
         fs.renameSync(temporal, output);
         return { bytes, perfil, intentos: intento + 1, analisisCorrecto: false };
       }
-      ultimoError = `el WebP generado ocupó ${bytes} bytes`;
+      ultimoError = `el WebP generado ocupó ${bytes} bytes (presupuesto WebP: ${limiteBytes} bytes)`;
     } catch (error) {
       ultimoError = error?.message || String(error);
     } finally {
       try { fs.rmSync(temporal, { force: true }); } catch {}
     }
   }
-
   throw new Error(`No se pudo ajustar el sticker al límite en dos conversiones como máximo; último tamaño: ${bytes} bytes; último error: ${ultimoError || 'sin resultado'}.`);
 }
 async function aplicarMetadatos(stickerPath, options = {}) {
