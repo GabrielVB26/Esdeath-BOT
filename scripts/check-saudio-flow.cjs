@@ -29,7 +29,7 @@ assert(sound.includes('crearWebPAdaptativo(input, webp, duracionAudioCodificada'
 assert(sound.includes('function ajustarDuracionWebPAlAudio(') && sound.includes('ajustarDuracionWebPAlAudio(webp, duracionAudioCodificada)'), 'La duración acumulada de los fotogramas debe alinearse con la pista Opus final');
 assert(sound.includes("'-af', 'asetpts=PTS-STARTPTS,aresample=48000'"), 'El audio debe extraerse desde el inicio sin modificar su duración');
 assert(!sound.includes('apad=whole_dur='), 'El creador no debe rellenar con silencio para ocultar audio incompleto');
-assert(sound.includes('Math.abs(duracionAudioOrigen - duracion) > 0.15'), 'El creador debe detectar si la pista original termina antes que el vídeo');
+assert(!sound.includes('Math.abs(duracionAudioOrigen - duracion) > 0.15'), 'Los vídeos cortos no deben rechazarse por pequeñas diferencias entre contenedor y paquetes de audio');
 assert(sound.includes('meta.audioMode !== 3'), 'La caché anterior debe invalidarse para regenerar los stickers con la sincronización corregida');
 assert(!audio.includes('seconds: 30') && !s2.includes('30 segundos') && !s2.includes('seconds: 30'), 'Los comandos de sticker sonoro no deben conservar el límite anterior');
 assert(sound.includes('const MAX_SOUND_BYTES = 1024 * 1024'), 'El límite de sonido debe ser 1 MB');
