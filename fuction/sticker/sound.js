@@ -143,7 +143,7 @@ async function obtenerDuracionVideo(input, fallback = MAX_SECONDS) {
 async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes = 1024 * 1024, modoSonido = false) {
   // El presupuesto real se conoce antes de codificar; en .s2 ya se descontó el audio.
   const limiteBytes = Math.max(24 * 1024, maxBytes - 24 * 1024);
-  const segundos = Math.max(1, Math.min(30, Number(duracion) || 30));
+  const segundos = Math.max(1, Number(duracion) || 30);
   const presupuesto = limiteBytes / (1024 * 1024);
   let principal;
 
@@ -180,7 +180,7 @@ async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes =
     try {
       fs.rmSync(temporal, { force: true });
       await ejecutar([
-        '-i', input, '-t', String(Math.min(segundos, 30)), '-an',
+        '-i', input, '-t', String(segundos), '-an',
         '-vf', `fps=${perfil.fps},scale=${perfil.resolucion}:${perfil.resolucion}:flags=fast_bilinear,format=yuv420p`,
         '-loop', '0', '-c:v', 'libwebp', '-lossless', '0',
         '-q:v', String(perfil.calidad), '-compression_level', '2',
@@ -294,7 +294,7 @@ async function crearStickerConSonido(sock, chatJid, videoMessage, { quoted, seco
       if (!Number.isFinite(duracionOriginal) || duracionOriginal <= 0) {
         throw new Error('No se pudo determinar la duración del audio.');
       }
-      duracion = Math.min(MAX_SECONDS, duracionOriginal);
+      duracion = duracionOriginal;
       await ejecutarFFmpeg([
         '-i', videoMessage.__localAudioPath, '-map', '0:a:0', '-vn',
         '-af', 'aresample=48000:async=1:first_pts=0', '-t', String(duracion),
@@ -334,8 +334,7 @@ async function crearStickerConSonido(sock, chatJid, videoMessage, { quoted, seco
       duracion = await obtenerDuracionVideo(input, 0);
       if (!Number.isFinite(duracion) || duracion <= 0) throw new Error('No se pudo determinar la duración real del vídeo.');
       if (duracion > MAX_VALIDATION_SECONDS) throw new Error('El vídeo con sonido debe durar 30 segundos o menos.');
-      // Se admite una pequeña tolerancia de metadatos; la conversión nunca supera 30 s.
-      duracion = Math.min(MAX_SECONDS, duracion);
+      // Se conserva la duración real completa dentro del margen de validación.
 
       const filtroAudio = `aresample=48000:first_pts=0,apad=whole_dur=${duracion}`;
       await ejecutarFFmpeg([
