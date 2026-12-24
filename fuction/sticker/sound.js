@@ -16,7 +16,7 @@ function cargarBaileys() {
 const webpMux = require('node-webpmux');
 
 const AUDIO_MIMETYPE = 'audio/ogg; codecs=opus';
-const MAX_SECONDS = 30;
+const MAX_SECONDS = 32;
 const MAX_VALIDATION_SECONDS = 32;
 const MAX_SOUND_BYTES = 1024 * 1024;
 const STICKER_AUDIO_FIELD = 26;
@@ -151,7 +151,7 @@ async function obtenerDuracionVideo(input, fallback = 0) {
 async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes = 1024 * 1024, modoSonido = false) {
   // El presupuesto real se conoce antes de codificar; en .s2 ya se descontó el audio.
   const limiteBytes = Math.max(24 * 1024, maxBytes - 24 * 1024);
-  const segundos = Math.max(1, Number(duracion) || 30);
+  const segundos = Math.max(1, Number(duracion) || 32);
   const presupuesto = limiteBytes / (1024 * 1024);
   let principal;
 
@@ -303,7 +303,7 @@ async function crearStickerConSonido(sock, chatJid, videoMessage, { quoted, seco
         throw new Error('No se pudo determinar la duración del audio.');
       }
       if (duracionOriginal > MAX_VALIDATION_SECONDS) {
-        throw new Error('El audio con sonido debe durar 30 segundos o menos.');
+        throw new Error('El audio con sonido debe durar 32 segundos o menos.');
       }
       duracion = duracionOriginal;
       await ejecutarFFmpeg([
@@ -346,7 +346,7 @@ async function crearStickerConSonido(sock, chatJid, videoMessage, { quoted, seco
       await descargarVideoADisco(videoMessage, input, downloadContentFromMessage);
       duracion = await obtenerDuracionVideo(input, 0);
       if (!Number.isFinite(duracion) || duracion <= 0) throw new Error('No se pudo determinar la duración real del vídeo.');
-      if (duracion > MAX_VALIDATION_SECONDS) throw new Error('El vídeo con sonido debe durar 30 segundos o menos.');
+      if (duracion > MAX_VALIDATION_SECONDS) throw new Error('El vídeo con sonido debe durar 32 segundos o menos.');
       // Se conserva la duración real completa dentro del margen de validación.
 
       const filtroAudio = `aresample=48000:first_pts=0,apad=whole_dur=${duracion}`;
