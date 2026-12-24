@@ -116,6 +116,57 @@ function ejecutarFFmpeg(args, { bin = 'ffmpeg', timeoutMs = 90000 } = {}) {
   });
 }
 
+function ajustarDuracionWebPAlAudio(stickerPath, duracionAudio) {
+  const objetivoMs = Math.round(Number(duracionAudio) * 1000);
+  if (!Number.isFinite(objetivoMs) || objetivoMs < 1 || objetivoMs > MAX_VALIDATION_SECONDS * 1000) {
+    throw new Error('La duración final del audio no es válida para sincronizar el sticker.');
+  }
+  const buffer = fs.readFileSync(stickerPath);
+  try {
+    if (buffer.length < 30 || buffer.toString('ascii', 0, 4) !== 'RIFF' || buffer.toString('ascii', 8, 12) !== 'WEBP') {
+      throw new Error('El sticker seleccionado no es un WebP válido.');
+    }
+    const riffEnd = Math.min(buffer.length, buffer.readUInt32LE(4) + 8);
+    const frames = [];
+    let offset = 12, totalMs = 0;
+    while (offset + 8 <= riffEnd) {
+      const tag = buffer.toString('ascii', offset, offset + 4);
+      const size = buffer.readUInt32LE(offset + 4);
+      const dataStart = offset + 8, dataEnd = dataStart + size;
+      if (dataEnd > riffEnd) throw new Error('El sticker contiene un bloque incompleto.');
+      if (tag === 'ANMF') {
+        if (size < 16) throw new Error('El sticker contiene un fotograma inválido.');
+        const delay = buffer.readUIntLE(dataStart + 12, 3);
+        frames.push({ offset: dataStart + 12, delay });
+        totalMs += delay;
+      }
+      offset = dataEnd + (size & 1);
+    }
+    if (!frames.length || totalMs <= 0) throw new Error('El sticker no contiene fotogramas animados válidos.');
+    let delta = objetivoMs - totalMs;
+    if (delta > 0) {
+      const last = frames[frames.length - 1];
+      const next = last.delay + delta;
+      if (next > 0xffffff) throw new Error('La duración final del sticker supera el límite del formato WebP.');
+      buffer.writeUIntLE(next, last.offset, 3);
+    } else if (delta < 0) {
+      let restante = -delta;
+      for (let i = frames.length - 1; i >= 0 && restante > 0; i--) {
+        const frame = frames[i];
+        const reducible = Math.max(0, frame.delay - 1);
+        const quitar = Math.min(reducible, restante);
+        buffer.writeUIntLE(frame.delay - quitar, frame.offset, 3);
+        restante -= quitar;
+      }
+      if (restante > 0) throw new Error('No se pudo ajustar la duración de la animación sin eliminar fotogramas.');
+    }
+    fs.writeFileSync(stickerPath, buffer);
+    return objetivoMs / 1000;
+  } finally {
+    buffer.fill(0);
+  }
+}
+
 async function comprobarSincronizacionSticker(stickerPath, audioPath) {
   const duracionSticker = obtenerDuracionWebP(stickerPath);
   // Medir el final real de los paquetes Opus evita falsos desfases por la
@@ -412,7 +463,12 @@ async function crearStickerConSonido(sock, chatJid, videoMessage, { quoted, seco
         '-map_metadata', '-1', '-f', 'ogg', ogg
       ], { timeoutMs: 7000 });
       resultado.perfil = { resolucion: 320, fps: 0, calidad: 0 };
-      await comprobarSincronizacionSticker(webp, ogg);
+      const duracionAudioCodificada = await obtenerDuracionPistaAudio(ogg);
+      if (duracionAudioCodificada > MAX_VALIDATION_SECONDS) {
+        throw new Error('El audio convertido debe durar 32 segundos o menos.');
+      }
+      ajustarDuracionWebPAlAudio(webp, duracionAudioCodificada);
+      duracion = await comprobarSincronizacionSticker(webp, ogg);
       const audioStat = fs.statSync(ogg);
       const stickerStat = fs.statSync(webp);
       if (audioStat.size < 1024 || stickerStat.size < 1024) {
@@ -460,21 +516,21 @@ async function crearStickerConSonido(sock, chatJid, videoMessage, { quoted, seco
       ], { timeoutMs: 7000 });
 
       const audioStat = fs.statSync(ogg);
+      const duracionAudioCodificada = await obtenerDuracionPistaAudio(ogg);
+      if (!Number.isFinite(duracionAudioCodificada) || duracionAudioCodificada <= 0 || duracionAudioCodificada > MAX_VALIDATION_SECONDS) {
+        throw new Error('La duración del audio convertido no es válida; el máximo permitido es 32 segundos.');
+      }
       const presupuestoWebP = MAX_SOUND_BYTES - audioStat.size;
       if (presupuestoWebP <= 32 * 1024) throw new Error('El audio supera el tamaño disponible para crear el sticker.');
-      resultado = await crearWebPAdaptativo(input, webp, duracion, (args, timeoutMs) =>
+      // Igual que el proyecto de referencia: la pista Opus final determina la
+      // duración objetivo del WebP, no la duración aproximada del contenedor MP4.
+      resultado = await crearWebPAdaptativo(input, webp, duracionAudioCodificada, (args, timeoutMs) =>
         ejecutarFFmpeg(args, { timeoutMs: timeoutMs || 90000 }), presupuestoWebP, true
       );
-      // La duración real de los fotogramas WebP es la referencia final.
-      // Se valida contra la pista Opus extraída sin volver a codificarla,
-      // rellenarla con silencio ni recortarla para forzar una coincidencia.
-      const duracionSticker = obtenerDuracionWebP(webp);
-      if (duracionSticker > MAX_VALIDATION_SECONDS) {
-        throw new Error('La animación del sticker debe durar 32 segundos o menos.');
+      if (duracionAudioCodificada > MAX_VALIDATION_SECONDS) {
+        throw new Error('El audio convertido debe durar 32 segundos o menos.');
       }
-      if (Math.abs(duracionAudioOrigen - duracionSticker) > 0.15) {
-        throw new Error('La animación generada y la pista de audio original tienen duraciones distintas. Se conserva el audio original sin rellenarlo ni recortarlo.');
-      }
+      ajustarDuracionWebPAlAudio(webp, duracionAudioCodificada);
       duracion = await comprobarSincronizacionSticker(webp, ogg);
       const audioAjustadoStat = fs.statSync(ogg);
       await aplicarMetadatosSticker(webp, { packname, author, categories });
