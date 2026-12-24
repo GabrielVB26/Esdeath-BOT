@@ -159,7 +159,56 @@ function obtenerDuracionWebP(stickerPath) {
   }
 }
 
-async function obtenerDuracionVideo(input, fallback = 0) {
+async async function obtenerDuracionPistaAudio(input) {
+  return new Promise((resolve, reject) => {
+    const child = registrarProceso(spawn('ffprobe', [
+      '-v', 'error', '-select_streams', 'a:0', '-show_packets',
+      '-show_entries', 'packet=pts_time,dts_time,duration_time',
+      '-of', 'json', input
+    ], { stdio: ['ignore', 'pipe', 'ignore'] }));
+    let salida = '', spawnError = null, timedOut = false, killTimer;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      try { child.kill('SIGTERM'); } catch {}
+      killTimer = setTimeout(() => { if (child.exitCode === null && child.signalCode === null) { try { child.kill('SIGKILL'); } catch {} } }, 800);
+      killTimer.unref?.();
+    }, 6000);
+    child.stdout.on('data', chunk => {
+      if (salida.length + chunk.length > 4 * 1024 * 1024) {
+        try { child.kill('SIGTERM'); } catch {}
+        return;
+      }
+      salida += chunk.toString();
+    });
+    child.once('error', error => { spawnError = error; });
+    child.once('close', code => {
+      clearTimeout(timer); if (killTimer) clearTimeout(killTimer);
+      if (timedOut) return reject(new Error('FFprobe tardó demasiado al analizar la pista de audio.'));
+      if (spawnError) return reject(new Error(`No se pudo iniciar FFprobe: ${spawnError.message}`));
+      if (code !== 0) return reject(new Error('No se pudo analizar la pista de audio original.'));
+      try {
+        const packets = JSON.parse(salida).packets || [];
+        let inicio = Infinity, final = -Infinity;
+        for (const packet of packets) {
+          const pts = Number(packet.pts_time ?? packet.dts_time);
+          const dur = Number(packet.duration_time);
+          if (!Number.isFinite(pts)) continue;
+          inicio = Math.min(inicio, pts);
+          final = Math.max(final, pts + (Number.isFinite(dur) && dur > 0 ? dur : 0));
+        }
+        const duration = final - inicio;
+        if (!Number.isFinite(duration) || duration <= 0) {
+          return reject(new Error('La pista de audio original no contiene paquetes con duración válida.'));
+        }
+        resolve(duration);
+      } catch {
+        reject(new Error('FFprobe devolvió datos inválidos para la pista de audio.'));
+      }
+    });
+  });
+}
+
+function obtenerDuracionVideo(input, fallback = 0) {
   return new Promise(resolve => {
     const child = registrarProceso(spawn('ffprobe', [
       '-v', 'error', '-show_entries', 'format=duration:stream=duration',
@@ -341,22 +390,20 @@ async function crearStickerConSonido(sock, chatJid, videoMessage, { quoted, seco
       // No se crea un MP4 intermedio ni se vuelve a codificar la imagen: se
       // conserva el sticker original y solo se convierte el audio a Opus.
       fs.copyFileSync(videoMessage.__localStickerPath, webp);
-      const duracionOriginal = await obtenerDuracionVideo(videoMessage.__localAudioPath, 0);
-      if (!Number.isFinite(duracionOriginal) || duracionOriginal <= 0) {
-        throw new Error('No se pudo determinar la duración del audio.');
-      }
+      const duracionOriginal = await obtenerDuracionPistaAudio(videoMessage.__localAudioPath);
       if (duracionOriginal > MAX_VALIDATION_SECONDS) {
         throw new Error('El audio seleccionado debe durar 32 segundos o menos.');
       }
-      // La animación seleccionada define el tiempo común: el audio se ajusta
-      // a su duración exacta para que ninguno termine antes que el otro.
       duracion = obtenerDuracionWebP(webp);
       if (duracion > MAX_VALIDATION_SECONDS) {
         throw new Error('La animación seleccionada debe durar 32 segundos o menos.');
       }
+      if (Math.abs(duracionOriginal - duracion) > 0.15) {
+        throw new Error('El audio seleccionado no cubre toda la duración de la animación. No se añadirá silencio ni se recortará el audio.');
+      }
       await ejecutarFFmpeg([
         '-i', videoMessage.__localAudioPath, '-map', '0:a:0', '-vn',
-        '-af', `asetpts=PTS-STARTPTS,aresample=48000,apad=whole_dur=${duracion}`, '-t', String(duracion),
+        '-af', 'asetpts=PTS-STARTPTS,aresample=48000',
         '-ac', '1', '-ar', '48000', '-c:a', 'libopus', '-application', 'voip',
         '-b:a', '32k', '-vbr', 'on', '-frame_duration', '20',
         '-map_metadata', '-1', '-f', 'ogg', ogg
@@ -376,7 +423,7 @@ async function crearStickerConSonido(sock, chatJid, videoMessage, { quoted, seco
       try {
         const meta = JSON.parse(fs.readFileSync(cachedMeta, 'utf8'));
         const total = fs.statSync(cachedWebp).size + fs.statSync(cachedOgg).size;
-        if (!Number.isFinite(Number(meta.duracion)) || Number(meta.duracion) <= 0 || total > MAX_SOUND_BYTES || total < 2048) throw new Error('Caché inválida');
+        if (meta.audioMode !== 2 || !Number.isFinite(Number(meta.duracion)) || Number(meta.duracion) <= 0 || total > MAX_SOUND_BYTES || total < 2048) throw new Error('Caché inválida');
         duracion = await comprobarSincronizacionSticker(cachedWebp, cachedOgg);
         resultado.perfil = meta.perfil || resultado.perfil;
         fs.copyFileSync(cachedWebp, webp);
@@ -396,10 +443,15 @@ async function crearStickerConSonido(sock, chatJid, videoMessage, { quoted, seco
       if (duracion > MAX_VALIDATION_SECONDS) throw new Error('El vídeo con sonido debe durar 32 segundos o menos.');
       // Se conserva la duración real completa dentro del margen de validación.
 
-      const filtroAudio = `aresample=48000:first_pts=0,apad=whole_dur=${duracion}`;
+      const duracionAudioOrigen = await obtenerDuracionPistaAudio(input);
+      if (duracionAudioOrigen > MAX_VALIDATION_SECONDS) throw new Error('La pista de audio del vídeo debe durar 32 segundos o menos.');
+      if (Math.abs(duracionAudioOrigen - duracion) > 0.15) {
+        throw new Error(`La pista de audio original dura ${duracionAudioOrigen.toFixed(2)} s y el vídeo ${duracion.toFixed(2)} s. No se añadirá silencio ni se recortará el audio.`);
+      }
       await ejecutarFFmpeg([
-        '-i', input, '-map', '0:a:0', '-vn', '-af', filtroAudio,
-        '-t', String(duracion), '-ac', '1', '-ar', '48000',
+        '-i', input, '-map', '0:a:0', '-vn',
+        '-af', 'asetpts=PTS-STARTPTS,aresample=48000',
+        '-ac', '1', '-ar', '48000',
         '-c:a', 'libopus', '-application', 'voip', '-b:a', '32k',
         '-vbr', 'on', '-frame_duration', '20', '-map_metadata', '-1', '-f', 'ogg', ogg
       ], { timeoutMs: 7000 });
@@ -417,13 +469,9 @@ async function crearStickerConSonido(sock, chatJid, videoMessage, { quoted, seco
       if (duracionSticker > MAX_VALIDATION_SECONDS) {
         throw new Error('La animación del sticker debe durar 32 segundos o menos.');
       }
-      await ejecutarFFmpeg([
-        '-i', input, '-map', '0:a:0', '-vn',
-        '-af', `aresample=48000:first_pts=0,apad=whole_dur=${duracionSticker}`,
-        '-t', String(duracionSticker), '-ac', '1', '-ar', '48000',
-        '-c:a', 'libopus', '-application', 'voip', '-b:a', '32k',
-        '-vbr', 'on', '-frame_duration', '20', '-map_metadata', '-1', '-f', 'ogg', ogg
-      ], { timeoutMs: 7000 });
+      if (Math.abs(duracionAudioOrigen - duracionSticker) > 0.15) {
+        throw new Error('La animación generada y la pista de audio original tienen duraciones distintas. Se conserva el audio original sin rellenarlo ni recortarlo.');
+      }
       duracion = await comprobarSincronizacionSticker(webp, ogg);
       const audioAjustadoStat = fs.statSync(ogg);
       await aplicarMetadatosSticker(webp, { packname, author, categories });
@@ -436,7 +484,7 @@ async function crearStickerConSonido(sock, chatJid, videoMessage, { quoted, seco
         const tmpWebp = `${cachedWebp}.tmp`, tmpOgg = `${cachedOgg}.tmp`, tmpMeta = `${cachedMeta}.tmp`;
         fs.copyFileSync(webp, tmpWebp);
         fs.copyFileSync(ogg, tmpOgg);
-        fs.writeFileSync(tmpMeta, JSON.stringify({ duracion, perfil: resultado.perfil }, null, 2));
+        fs.writeFileSync(tmpMeta, JSON.stringify({ audioMode: 2, duracion, perfil: resultado.perfil }, null, 2));
         fs.renameSync(tmpWebp, cachedWebp);
         fs.renameSync(tmpOgg, cachedOgg);
         fs.renameSync(tmpMeta, cachedMeta);
