@@ -284,7 +284,7 @@ async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes =
       fs.rmSync(temporal, { force: true });
       await ejecutar([
         '-i', input, '-t', String(segundos), '-an',
-        '-vf', `fps=${perfil.fps},scale=${perfil.resolucion}:${perfil.resolucion}:flags=fast_bilinear,format=yuv420p`,
+        '-vf', `setpts=PTS-STARTPTS,fps=${perfil.fps},scale=${perfil.resolucion}:${perfil.resolucion}:flags=fast_bilinear,format=yuv420p`,
         '-loop', '0', '-c:v', 'libwebp', '-lossless', '0',
         '-q:v', String(perfil.calidad), '-compression_level', '2',
         '-threads', '2', temporal
