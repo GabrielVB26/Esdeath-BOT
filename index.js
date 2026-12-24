@@ -1092,16 +1092,17 @@ sock.ev.on('group-participants.update', async (anu) => {
       if (accionEvento === 'promote') {
         const reconocimiento = `╭─〔 👑 *NUEVO ADMINISTRADOR* 〕
 │
-│ 🎉 ¡Felicidades, @${String(num).split('@')[0]}!
+│ 🎉 *¡Felicidades!*
+│ @${String(num).split('@')[0]}
 │
 │ Has recibido el rango de
-│ *administrador de este grupo*.
+│ *administrador del grupo*.
 │
-│ 🏷️ *Grupo:* ${grupo}
+│ 🏷️ *Grupo:*
+│ ${grupo}
 │
-│ Gracias por asumir esta
-│ responsabilidad. Te deseamos
-│ mucho éxito en tu nuevo cargo.
+│ Gracias por asumir
+│ esta responsabilidad.
 │
 ╰─ ❄️ *¡Cuenta con Esdeath!*`;
         try {
@@ -2439,9 +2440,11 @@ case 'canal': case 'canales': {
 │
 │ ❄️ *¡Síguenos!*
 │
-│ Encuentra nuestras redes,
-│ canales, comunidades y
-│ repositorios en un solo lugar.
+│ Encuentra nuestras redes.
+│
+│ Canales y comunidades.
+│
+│ Todo en un solo lugar.
 │
 ╰────────────────────
 
@@ -2455,15 +2458,15 @@ case 'serbot': case 'code': case 'repositorio': {
 │
 │ 💻 *REPOSITORIO OFICIAL*
 │
-│ Entra en nuestro enlace
-│ y busca *Esdeath-BOT*.
-│ Allí encontrarás el código
-│ y los archivos del proyecto.
+│ ¿Quieres instalar el bot?
+│
+│ Visita nuestro repositorio.
+│ Usa los comandos de Termux.
+│ ¡Disfruta de Esdeath-BOT!
 │
 │ ⭐ ¡Déjanos tu estrella!
 │
 ╰────────────────────
-
 🔗 https://linktr.ee/venebots_oficial`);
 }
 break;
@@ -2633,13 +2636,32 @@ case 'noticias': {
       return;
     }
     const fechaEdicion = new Date().toLocaleDateString('es-VE', { timeZone: 'America/Caracas', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    const ajustarLineas = (texto, maximo = 36) => {
+      const palabras = String(texto || '').trim().split(/\s+/);
+      const lineas = [];
+      let linea = '';
+      for (const palabra of palabras) {
+        if (!linea) linea = palabra;
+        else if ((linea + ' ' + palabra).length <= maximo) linea += ' ' + palabra;
+        else { lineas.push(linea); linea = palabra; }
+      }
+      if (linea) lineas.push(linea);
+      return lineas.join('\n│ ');
+    };
     const bloques = unique.map((x,i) => {
-      const resumen = x.summary ? `\n${x.summary}` : '';
-      const fuente = [...x.fuentes].slice(0, 2).join(' · ');
-      return `╭─〔 📰 *NOTICIA ${String(i + 1).padStart(2, '0')}* 〕\n│\n*${x.title}*${resumen}\n│\n└─ 🗞️ _${fuente}_`;
+      const titulo = ajustarLineas(x.title, 34);
+      const resumen = x.summary ? `\n│\n│ ${ajustarLineas(x.summary, 38)}` : '';
+      const fuente = ajustarLineas([...x.fuentes].slice(0, 2).join(' · '), 34);
+      return `╭─〔 📰 *NOTICIA ${String(i + 1).padStart(2, '0')}* 〕
+│
+│ *${titulo}*${resumen}
+│
+╰─ 🗞️ _${fuente}_`;
     });
     const mensaje = `╭─〔 🌎 *ESDEATH-BOT · NOTICIAS* 〕
+│
 │ 🇻🇪 Venezuela y el mundo
+│
 │ 📅 ${fechaEdicion.charAt(0).toLocaleUpperCase('es') + fechaEdicion.slice(1)}
 ╰────────────────────
 
@@ -2939,12 +2961,23 @@ uptime = process.uptime()
 botinfo = `
 ╭─〔 ❄️ *ESTADO DE ESDEATH* 〕
 │
-│ ⏰ *Hora:* ${time}
-│ 📅 *Fecha:* ${data}
-│ 🤖 *Bot:* Esdeath
-│ ⚡ *Velocidad:* ${latensi.toLocaleString('es-VE', { minimumFractionDigits: 4, maximumFractionDigits: 4 })} ms
-│ ⏳ *Activo:* ${runtime(uptime)}
-│ 💾 *Memoria:* ${(process.memoryUsage().heapUsed / 1024 / 1024).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} MB
+│ ⏰ *Hora:*
+│ ${time}
+│
+│ 📅 *Fecha:*
+│ ${data}
+│
+│ 🤖 *Bot:*
+│ Esdeath
+│
+│ ⚡ *Velocidad:*
+│ ${latensi.toLocaleString('es-VE', { minimumFractionDigits: 4, maximumFractionDigits: 4 })} ms
+│
+│ ⏳ *Tiempo activo:*
+│ ${runtime(uptime)}
+│
+│ 💾 *Memoria utilizada:*
+│ ${(process.memoryUsage().heapUsed / 1024 / 1024).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} MB
 │
 ╰─ ❄️ *Lista para ayudarte*
 `
@@ -3099,15 +3132,20 @@ case 'fantasmas': case 'ghosts': {
     .map((p, i) => `│ ${formatoNumeroVE(i + 1, 0)}. @${String(p.id).split('@')[0]} · ${formatoNumeroVE(p.mensajes, 0)} mensajes`)
     .join('\n');
   const texto = `╭─〔 👻 *REVISIÓN DE FANTASMAS* 〕
-│ Encontrados: *${formatoNumeroVE(fantasmas.length, 0)}*
-│ Actividad: menos de *${formatoNumeroVE(limite, 0)} mensajes*
+│
+│ 👥 *Miembros encontrados:*
+│ ${formatoNumeroVE(fantasmas.length, 0)}
+│
+│ 📊 *Límite de actividad:*
+│ Menos de ${formatoNumeroVE(limite, 0)} mensajes
 ╰────────────────────
 
 *MIEMBROS DETECTADOS*
-${lista}${fantasmas.length > 20 ? `\n… y ${formatoNumeroVE(fantasmas.length - 20, 0)} más.` : ''}
+${lista}${fantasmas.length > 20 ? `\n│ … y ${formatoNumeroVE(fantasmas.length - 20, 0)} más.` : ''}
 
-🧹 Para expulsarlos:
-*.ejecutarfantasmas ${formatoNumeroVE(limite, 0)}*`;
+│
+│ 🧹 *Para expulsarlos:*
+│ *.ejecutarfantasmas ${formatoNumeroVE(limite, 0)}*`;
   return sock.sendMessage(from, {
     text: texto,
     mentions: fantasmas.slice(0, 20).map(p => p.id)
@@ -3138,11 +3176,13 @@ case 'ejecutarfantasmas': case 'purga': {
     await sock.groupParticipantsUpdate(from, ids, 'remove');
     return enviar(`╭─〔 ❄️ *LIMPIEZA DE FANTASMAS* 〕
 │
-│ 👻 *Expulsados:* ${formatoNumeroVE(ids.length, 0)}
-│ 📊 *Criterio:* menos de ${formatoNumeroVE(limite, 0)} mensajes
+│ 👻 *Expulsados:*
+│ ${formatoNumeroVE(ids.length, 0)}
+│
+│ 📊 *Criterio:*
+│ Menos de ${formatoNumeroVE(limite, 0)} mensajes
 │
 ╰────────────────────
-
 ❄️ *La limpieza ha finalizado.*`);
   } catch (e) {
     console.log('[FANTASMAS] No se pudo completar la purga:', e?.message || e);
@@ -3244,11 +3284,13 @@ case 'banall': {
   if (!ids.length) return enviar(`╭─〔 ❄️ *BANALL* 〕
 │
 │ No hay participantes normales
-│ que deban ser expulsados.
+│ para expulsar.
 │
-│ 🛡️ Administradores protegidos
-│ 👑 Creador protegido
-│ 🤖 Bot protegido
+│ 🛡️ *Administradores protegidos*
+│
+│ 👑 *Creador protegido*
+│
+│ 🤖 *Bot protegido*
 ╰────────────────────`);
 
   try {
@@ -3258,11 +3300,12 @@ case 'banall': {
 │ 🧹 *Participantes expulsados:*
 │ ${formatoNumeroVE(ids.length, 0)}
 │
-│ 🛡️ Administradores protegidos
-│ 👑 Creador protegido
-│ 🤖 Bot protegido
+│ 🛡️ *Administradores protegidos*
+│
+│ 👑 *Creador protegido*
+│
+│ 🤖 *Bot protegido*
 ╰────────────────────
-
 ❄️ *La limpieza ha finalizado.*`);
   } catch (e) {
     console.log('[BANALL] No se pudo completar la limpieza:', e?.message || e);
