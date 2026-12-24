@@ -15,6 +15,8 @@
 
 ## 📲 INSTALACIÓN EN TERMUX
 
+**Requisito:** Node.js 22.18.0 o superior.
+
 ### 1. Descargar Termux
 
 - [Google Play Store](https://play.google.com/store/apps/details?id=com.termux)
