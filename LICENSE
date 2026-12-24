@@ -31,11 +31,37 @@ El permiso para utilizar Esdeath-BOT no implica la transferencia de los derechos
 
 El código fuente, nombre, estructura, recursos y demás elementos originales de Esdeath-BOT permanecen bajo la propiedad de Gabriel-V.
 
+COMPONENTE DE TERCEROS — WA-SOUND-STICKER
+
+El archivo fuction/sticker/wa-sound-sticker-wire.cjs contiene una adaptación de lógica del proyecto wa-sound-sticker, cuyo autor es Gymnastiar Al K (@alkhrzmy). Esa parte se encuentra bajo la licencia MIT reproducida íntegramente a continuación. Esta autorización se aplica únicamente al componente derivado indicado y prevalece sobre cualquier restricción incompatible de la licencia general de Esdeath-BOT respecto de dicho componente. El resto de Esdeath-BOT permanece sujeto a la licencia de Gabriel-V.
+
+MIT License
+
+Copyright (c) 2026 Gymnastiar Al K (@alkhrzmy)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
 RESUMEN
 
 Puedes descargarlo, instalarlo y usarlo gratis.
 
-No puedes venderlo, modificarlo, editarlo, redistribuirlo ni publicarlo como propio.
+No puedes venderlo, modificarlo, editarlo, redistribuirlo ni publicarlo como propio, salvo los permisos que la licencia MIT concede expresamente para el componente de terceros identificado arriba.
 
 Esdeath-BOT © 2026 Gabriel-V
 Todos los derechos reservados.
