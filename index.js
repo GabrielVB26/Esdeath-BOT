@@ -2981,7 +2981,7 @@ botinfo = `
 │
 ╰─ ❄️ *Lista para ayudarte*
 `
-sock.sendMessage(from, { image: { url: getBotImage() }, caption: botinfo }, { quoted: info })
+await sock.sendMessage(from, { text: botinfo }, { quoted: info })
 }
 break 
 
