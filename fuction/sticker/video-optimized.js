@@ -159,7 +159,7 @@ async function crearSticker(sock, chatJid, videoMessage, options = {}) {
 
     const duracion = await obtenerDuracionVideo(input, DURACION_MAXIMA);
     // Margen técnico de 31 s para diferencias de metadatos; se procesa como máximo 30 s.
-    if (!Number.isFinite(duracion) || duracion <= 0 || duracion > 31) {
+    if (!Number.isFinite(duracion) || duracion <= 0 || duracion > 32) {
       throw new Error('El vídeo debe durar 30 segundos o menos.');
     }
     const resultado = await crearWebPAdaptativo(input, output, Math.min(duracion, 30), ejecutarFFmpeg);
