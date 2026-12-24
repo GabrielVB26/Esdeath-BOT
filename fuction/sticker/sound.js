@@ -119,8 +119,8 @@ function ejecutarFFmpeg(args, { bin = 'ffmpeg', timeoutMs = 90000 } = {}) {
 async function obtenerDuracionVideo(input, fallback = 0) {
   return new Promise(resolve => {
     const child = registrarProceso(spawn('ffprobe', [
-      '-v', 'error', '-show_entries', 'format=duration',
-      '-of', 'default=noprint_wrappers=1:nokey=1', input
+      '-v', 'error', '-show_entries', 'format=duration:stream=duration',
+      '-of', 'json', input
     ], { stdio: ['ignore', 'pipe', 'ignore'] }));
     let salida = '';
     let timedOut = false, spawnError = false, killTimer;
@@ -130,12 +130,20 @@ async function obtenerDuracionVideo(input, fallback = 0) {
       killTimer = setTimeout(() => { if (child.exitCode === null && child.signalCode === null) { try { child.kill('SIGKILL'); } catch {} } }, 800);
       killTimer.unref?.();
     }, 4000);
-    child.stdout.on('data', chunk => { if (salida.length < 100) salida += chunk.toString(); });
+    child.stdout.on('data', chunk => { if (salida.length < 4096) salida += chunk.toString(); });
     child.on('error', () => { spawnError = true; });
     child.on('close', code => {
       clearTimeout(timer); if (killTimer) clearTimeout(killTimer);
-      const valor = Number.parseFloat(salida.trim());
-      resolve(!timedOut && !spawnError && code === 0 && Number.isFinite(valor) && valor > 0 ? valor : fallback);
+      let duraciones = [];
+      try {
+        const datos = JSON.parse(salida);
+        duraciones = [
+          datos?.format?.duration,
+          ...(Array.isArray(datos?.streams) ? datos.streams.map(stream => stream?.duration) : [])
+        ].map(Number).filter(valor => Number.isFinite(valor) && valor > 0);
+      } catch {}
+      const valor = duraciones.length ? Math.max(...duraciones) : fallback;
+      resolve(!timedOut && !spawnError && code === 0 ? valor : fallback);
     });
   });
 }
@@ -294,10 +302,15 @@ async function crearStickerConSonido(sock, chatJid, videoMessage, { quoted, seco
       if (!Number.isFinite(duracionOriginal) || duracionOriginal <= 0) {
         throw new Error('No se pudo determinar la duración del audio.');
       }
-      duracion = Math.min(MAX_VALIDATION_SECONDS, duracionOriginal);
+      if (duracionOriginal > MAX_VALIDATION_SECONDS) {
+        throw new Error('El audio con sonido debe durar 30 segundos o menos.');
+      }
+      duracion = duracionOriginal;
       await ejecutarFFmpeg([
         '-i', videoMessage.__localAudioPath, '-map', '0:a:0', '-vn',
-        '-af', 'aresample=48000:async=1:first_pts=0', '-t', String(duracion),
+        // No usar async=1: puede insertar silencio para compensar saltos de
+        // timestamps del contenedor y dejar muda la cola del audio original.
+        '-af', 'aresample=48000:first_pts=0', '-t', String(duracion),
         '-ac', '1', '-ar', '48000', '-c:a', 'libopus', '-application', 'voip',
         '-b:a', '32k', '-vbr', 'on', '-frame_duration', '20',
         '-map_metadata', '-1', '-f', 'ogg', ogg
