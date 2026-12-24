@@ -140,35 +140,30 @@ async function obtenerDuracionVideo(input, fallback = MAX_SECONDS) {
   });
 }
 
-async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes = 1024 * 1024) {
-  // Reserva espacio para EXIF y comparte un presupuesto de tiempo entre perfiles.
-  const limiteBytes = Math.max(24 * 1024, maxBytes - 32 * 1024);
-  const inicial = limiteBytes >= 900 * 1024
-    ? { fps: 12, resolucion: 512, calidad: 76 }
-    : limiteBytes >= 650 * 1024
-      ? { fps: 10, resolucion: 384, calidad: 68 }
-      : { fps: 8, resolucion: 320, calidad: 58 };
+async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes = MAX_SOUND_BYTES) {
+  // Codifica primero con calidad alta. Si excede el presupuesto, calcula un
+  // perfil inferior usando el tamaño real; evita análisis y codificaciones de muestra.
+  const limiteBytes = Math.max(24 * 1024, maxBytes - 24 * 1024);
   const perfiles = [
-    inicial,
-    { fps: 8, resolucion: 320, calidad: 52 },
-    { fps: 6, resolucion: 256, calidad: 38 },
-    { fps: 5, resolucion: 160, calidad: 24 },
-    { fps: 4, resolucion: 128, calidad: 12 },
-    { fps: 3, resolucion: 96, calidad: 8 },
-    { fps: 2, resolucion: 64, calidad: 5 }
+    { fps: 15, resolucion: 512, calidad: 76 },
+    { fps: 15, resolucion: 512, calidad: 60 },
+    { fps: 12, resolucion: 512, calidad: 52 },
+    { fps: 12, resolucion: 448, calidad: 45 },
+    { fps: 10, resolucion: 384, calidad: 40 },
+    { fps: 8, resolucion: 320, calidad: 32 },
+    { fps: 6, resolucion: 256, calidad: 24 },
+    { fps: 4, resolucion: 160, calidad: 12 },
+    { fps: 2, resolucion: 96, calidad: 5 },
+    { fps: 1, resolucion: 64, calidad: 1 }
   ];
-  const vistos = new Set();
-  const limiteTiempo = Date.now() + 18000;
-  let intentos = 0;
-  let ultimoTamano = 0;
-  let ultimoError = '';
+  const pesoVisual = p => p.fps * Math.pow(p.resolucion / 512, 1.5) * Math.pow(p.calidad / 76, 0.65);
+  let perfil = perfiles[0], bytes = 0, intentos = 0, ultimoError = '';
+  const probados = new Set();
 
-  for (const perfil of perfiles) {
-    const restante = limiteTiempo - Date.now();
-    if (restante <= 250) break;
+  while (perfil && intentos < perfiles.length) {
     const clave = `${perfil.fps}-${perfil.resolucion}-${perfil.calidad}`;
-    if (vistos.has(clave)) continue;
-    vistos.add(clave);
+    if (probados.has(clave)) break;
+    probados.add(clave);
     const temporal = `${output}.${intentos}.tmp.webp`;
     intentos++;
     try {
@@ -177,24 +172,28 @@ async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes =
         '-i', input, '-t', String(duracion), '-an',
         '-vf', `fps=${perfil.fps},scale=${perfil.resolucion}:${perfil.resolucion}:flags=fast_bilinear,format=yuv420p`,
         '-loop', '0', '-c:v', 'libwebp', '-lossless', '0',
-        '-q:v', String(perfil.calidad), '-compression_level', '1',
+        '-q:v', String(perfil.calidad), '-compression_level', '2',
         '-threads', '2', temporal
-      ], Math.min(12000, restante));
-      const bytes = fs.statSync(temporal).size;
-      ultimoTamano = bytes;
+      ], 90000);
+      bytes = fs.statSync(temporal).size;
       if (bytes >= 1024 && bytes <= limiteBytes) {
         fs.renameSync(temporal, output);
         return { bytes, perfil, intentos, analisisCorrecto: false };
       }
       ultimoError = `el WebP generado ocupó ${bytes} bytes`;
+      const pesoObjetivo = pesoVisual(perfil) * Math.min(0.92, (limiteBytes / Math.max(bytes, 1)) * 0.90);
+      const indice = perfiles.findIndex(p => p === perfil);
+      perfil = perfiles.slice(indice + 1).find(p => pesoVisual(p) <= pesoObjetivo) ||
+        perfiles.slice(indice + 1)[0] || null;
     } catch (error) {
       ultimoError = error?.message || String(error);
-      // Un perfil fallido no cancela el trabajo: se prueba el siguiente.
+      const indice = perfiles.findIndex(p => p === perfil);
+      perfil = perfiles.slice(indice + 1)[0] || null;
     } finally {
       try { fs.rmSync(temporal, { force: true }); } catch {}
     }
   }
-  throw new Error(`No se pudo ajustar el sticker en el tiempo disponible tras ${intentos} intento(s); último tamaño: ${ultimoTamano} bytes; último error: ${ultimoError || 'sin resultado'}.`);
+  throw new Error(`No se pudo ajustar el sticker al presupuesto disponible tras ${intentos} intento(s); último tamaño: ${bytes} bytes; último error: ${ultimoError || 'sin resultado'}.`);
 }
 function leerVarint(buffer, state) {
   let value = 0n;
