@@ -37,7 +37,7 @@ function ejecutarFFmpeg(args, timeoutMs = 90000) {
   });
 }
 
-async function obtenerDuracionVideo(input, fallback = DURACION_MAXIMA) {
+async function obtenerDuracionVideo(input, fallback = 0) {
   return new Promise(resolve => {
     const child = registrarProceso(spawn('ffprobe', [
       '-v', 'error', '-show_entries', 'format=duration',
