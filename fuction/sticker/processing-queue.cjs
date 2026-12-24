@@ -268,7 +268,7 @@ function esperarTrabajoActivo(timeoutMs = 120000) {
 function esperarColaInactiva(timeoutMs = 120000) {
   return esperarConjunto(esperasVacio, () => !procesando && !activo && !trabajos.length && !trabajosImagen.length && imagenesActivas.size === 0 && !trabajosS2Rapidos.length && !trabajosS2Pesados.length && activosS2.size === 0, timeoutMs);
 }
-function obtenerEstadoCola() { return { enEspera: trabajos.length, procesando: Boolean(activo), pausada, aceptando, persistentes: trabajos.filter(t => t.descriptor).length + (activo?.descriptor ? 1 : 0), imagenesEnEspera: trabajosImagen.length, imagenesActivas: imagenesActivas.size, s2RapidaEnEspera: trabajosS2Rapidos.length, s2PesadaEnEspera: trabajosS2Pesados.length, s2RapidaActiva: [...activosS2].some(t => t.queueLane === 's2-rapida'), s2PesadaActiva: [...activosS2].some(t => t.queueLane === 's2-pesada') }; }
+function obtenerEstadoCola() { return { enEspera: trabajos.length, procesando: Boolean(activo), pausada, aceptando, persistentes: trabajos.filter(t => t.descriptor).length + (activo?.descriptor ? 1 : 0) + trabajosS2Rapidos.length + trabajosS2Pesados.length + activosS2.size, imagenesEnEspera: trabajosImagen.length, imagenesActivas: imagenesActivas.size, s2RapidaEnEspera: trabajosS2Rapidos.length, s2PesadaEnEspera: trabajosS2Pesados.length, s2RapidaActiva: [...activosS2].some(t => t.queueLane === 's2-rapida'), s2PesadaActiva: [...activosS2].some(t => t.queueLane === 's2-pesada') }; }
 function comprobarMemoria() { return process.memoryUsage().rss; }
 function obtenerDirectorioTrabajo(id = crypto.randomUUID()) { asegurarDirs(); const dir = path.join(jobsDir, String(id).replace(/[^a-z0-9_-]/gi, '_')); fs.mkdirSync(dir, { recursive: true }); return dir; }
 function limpiarTemporalesAbandonados() {
