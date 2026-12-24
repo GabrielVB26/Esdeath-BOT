@@ -6,13 +6,44 @@ const webp = require("node-webpmux")
 const path = require("path")
 
 
-async function imageToWebp2(media) {
+const MAX_STICKER_BYTES = 2 * 1024 * 1024;
+
+async function convertToWebpWithinLimit(media, inputExtension, fps) {
     const tmpFileOut = path.join(tmpdir(), `${Crypto.randomBytes(6).readUIntLE(0, 6).toString(36)}.webp`);
-    const tmpFileIn = path.join(tmpdir(), `${Crypto.randomBytes(6).readUIntLE(0, 6).toString(36)}.jpg`);
+    const tmpFileIn = path.join(tmpdir(), `${Crypto.randomBytes(6).readUIntLE(0, 6).toString(36)}.${inputExtension}`);
+    const filter = `scale=320:320:flags=lanczos,fps=${fps},pad=0:0:-1:-1:color=white@0.0,split[a][b];[a]palettegen=reserve_transparent=on:transparency_color=ffffff[p];[b][p]paletteuse`;
     try {
         fs.writeFileSync(tmpFileIn, media);
-        await runFFmpeg(['-i', tmpFileIn, '-vcodec', 'libwebp', '-vf', 'scale=320:320:flags=lanczos,fps=15,pad=0:0:-1:-1:color=white@0.0,split[a][b];[a]palettegen=reserve_transparent=on:transparency_color=ffffff[p];[b][p]paletteuse', tmpFileOut]);
-        return fs.readFileSync(tmpFileOut);
+
+        // Busca la mayor calidad WebP que no supere el límite real de 2 MB.
+        let low = 0;
+        let high = 100;
+        let best = null;
+
+        while (low <= high) {
+            const quality = Math.floor((low + high) / 2);
+            await runFFmpeg([
+                '-i', tmpFileIn,
+                '-vcodec', 'libwebp',
+                '-quality', String(quality),
+                '-compression_level', '6',
+                '-vf', filter,
+                tmpFileOut
+            ]);
+
+            const size = fs.statSync(tmpFileOut).size;
+            if (size <= MAX_STICKER_BYTES) {
+                best = fs.readFileSync(tmpFileOut);
+                low = quality + 1;
+            } else {
+                high = quality - 1;
+            }
+        }
+
+        if (!best) {
+            throw new Error('No se pudo generar el sticker dentro del límite máximo de 2 MB.');
+        }
+        return best;
     } finally {
         for (const file of [tmpFileIn, tmpFileOut]) {
             try { fs.unlinkSync(file); } catch (error) { if (error.code !== 'ENOENT') throw error; }
@@ -20,18 +51,12 @@ async function imageToWebp2(media) {
     }
 }
 
+async function imageToWebp2(media) {
+    return convertToWebpWithinLimit(media, 'jpg', 15);
+}
+
 async function videoToWebp2(media) {
-    const tmpFileOut = path.join(tmpdir(), `${Crypto.randomBytes(6).readUIntLE(0, 6).toString(36)}.webp`);
-    const tmpFileIn = path.join(tmpdir(), `${Crypto.randomBytes(6).readUIntLE(0, 6).toString(36)}.mp4`);
-    try {
-        fs.writeFileSync(tmpFileIn, media);
-        await runFFmpeg(['-i', tmpFileIn, '-vcodec', 'libwebp', '-vf', 'scale=320:320:flags=lanczos,fps=12,pad=0:0:-1:-1:color=white@0.0,split[a][b];[a]palettegen=reserve_transparent=on:transparency_color=ffffff[p];[b][p]paletteuse', tmpFileOut]);
-        return fs.readFileSync(tmpFileOut);
-    } finally {
-        for (const file of [tmpFileIn, tmpFileOut]) {
-            try { fs.unlinkSync(file); } catch (error) { if (error.code !== 'ENOENT') throw error; }
-        }
-    }
+    return convertToWebpWithinLimit(media, 'mp4', 12);
 }
 
 async function writeExifImg2 (media, metadata) {
