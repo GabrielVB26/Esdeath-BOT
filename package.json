@@ -7,7 +7,8 @@
     "start": "bash start.sh",
     "start:direct": "node index.js",
     "check": "find . -path ./node_modules -prune -o -name \"*.js\" -type f -print0 | xargs -0 -n1 node --check && node --check scripts/check-baileys.mjs && node scripts/check-identities.cjs && node scripts/check-antispam.cjs && node scripts/check-antilink2.cjs && node scripts/check-welcome-antifalsos.cjs && node scripts/check-modes-numbers-news.cjs && node scripts/check-saudio-flow.cjs && node scripts/check-update-restart.cjs && node scripts/check-resource-safety.cjs && node scripts/check-audio-command-prefixes.cjs && node scripts/check-rate-number-format.cjs && node scripts/check-menu-audio-cache.cjs && node scripts/check-update-low-memory.cjs && node scripts/check-persistent-queue.cjs && node scripts/check-audio-queue.cjs && node scripts/check-process-registry.cjs && node scripts/check-update-flow-messages.cjs && node scripts/check-rates-no-parallel.cjs && node scripts/check-media-convert.cjs && node scripts/check-sound-sticker-decoder.cjs && node scripts/check-release-sync.cjs && node scripts/check-baileys.mjs",
-    "audit": "npm audit"
+    "audit": "npm audit",
+    "check:install": "node scripts/check-install.cjs"
   },
   "dependencies": {
     "@hapi/boom": "^10.0.1",
