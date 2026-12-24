@@ -16,8 +16,8 @@ const cola = require('./processing-queue.cjs');
 function ejecutarFFmpeg(args, timeoutMs = 90000) {
   return new Promise((resolve, reject) => {
     const child = registrarProceso(spawn('ffmpeg', [
-      '-hide_banner', '-loglevel', 'error', '-nostdin', '-y', '-threads', '1',
-      '-filter_threads', '1', '-filter_complex_threads', '1', ...args
+      '-hide_banner', '-loglevel', 'error', '-nostdin', '-y', '-threads', '2',
+      '-filter_threads', '2', '-filter_complex_threads', '2', ...args
     ], { stdio: ['ignore', 'ignore', 'pipe'] }));
     let stderr = '', spawnError = null, timedOut = false, killTimer;
     const timer = setTimeout(() => {
@@ -80,7 +80,7 @@ async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes =
       '-i', input, '-t', String(duracion), '-an',
       '-vf', `fps=${perfil.fps},scale=${perfil.resolucion}:${perfil.resolucion}:flags=bicubic,unsharp=5:5:0.35:3:3:0.0,format=yuv420p`,
       '-loop', '0', '-c:v', 'libwebp', '-lossless', '0',
-      '-q:v', String(perfil.calidad), '-compression_level', '2',
+      '-q:v', String(perfil.calidad), '-compression_level', '1',
       '-threads', '2', destino
     ], 90000);
     return fs.statSync(destino).size;
