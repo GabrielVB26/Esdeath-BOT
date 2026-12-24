@@ -2303,6 +2303,8 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
         }
       };
       validarSintaxis(cwd);
+      // La misma comprobación de compatibilidad se ejecuta también desde install.sh/npm run check.
+      require(path.join(cwd, 'scripts', 'check-release-sync.cjs'));
       fs.writeFileSync(path.join(cwd, '.esdeath-update-commit'), remoto + '\n', 'utf8');
 
       // Guardar el destino del aviso final: el nuevo proceso lo enviará solo
