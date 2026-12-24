@@ -20,6 +20,9 @@ assert(!audio.includes("spawn('ffmpeg'"), '.audio no debe generar un MP4 interme
 assert(sound.includes('const MAX_SECONDS = 32') && sound.includes('const MAX_VALIDATION_SECONDS = 32'), 'El creador debe utilizar únicamente el límite de 32 segundos');
 assert(audio.includes('seconds: 32'), 'El comando .audio debe pasar el límite de 32 segundos');
 assert(sound.includes('function obtenerDuracionWebP('), 'El procesador debe medir la duración real de la animación WebP');
+assert(sound.includes('async function comprobarSincronizacionSticker('), 'El procesador debe verificar que las duraciones finales coincidan');
+assert(sound.includes('Math.abs(duracionSticker - duracionAudio) > 0.05'), 'La comprobación debe rechazar desfases mayores a 50 ms');
+assert(sound.includes('aresample=48000:first_pts=0,apad=whole_dur='), 'El audio de .s2 debe conservar su posición temporal original respecto al vídeo');
 assert(sound.includes('duracion = obtenerDuracionWebP(webp)'), 'El audio añadido debe ajustarse a la duración de la animación seleccionada');
 assert(sound.includes('const duracionSticker = obtenerDuracionWebP(webp)'), 'El audio de .s2 debe ajustarse a la duración real de los fotogramas WebP');
 assert(sound.includes('asetpts=PTS-STARTPTS,aresample=48000,apad=whole_dur='), 'El audio debe comenzar desde cero y completar el intervalo de la animación');
