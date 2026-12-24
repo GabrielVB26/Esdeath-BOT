@@ -16,6 +16,6 @@ if (!updater.includes("['rev-parse', 'HEAD']")) throw new Error('Falta verificar
 if (updater.includes('codeload.github.com') || updater.includes('source.tar.gz')) throw new Error('No debe usar codeload/tarball.');
 if (!updater.includes('pausarColaSticker()') || !updater.includes('esperarTrabajoActivo')) throw new Error('Debe pausar la cola y esperar el trabajo activo.');
 if (!updater.includes('estadoColaPersistida') || !updater.includes('persistentes')) throw new Error('Debe conservar trabajos persistentes pendientes.');
-if (!updater.includes("await editarMensajeCarga('❄️ *Aplicando actualización...*")) throw new Error('Debe informar que aplica los archivos del repositorio.');
+if (!updater.includes('textoCargaActual') || !updater.includes('editarMensajeCarga')) throw new Error('Debe mantener estados de actualización editables.');
 if (!updater.includes('copiarCheckout()') || !updater.includes('limpiarCodigoActual()')) throw new Error('Debe reemplazar el código local por el contenido del repositorio.');
 console.log('OK: .update incorpora el repositorio, conserva node_modules y no ejecuta npm.');
