@@ -376,7 +376,7 @@ async function convertirYEnviar({ tipo, quotedMessage, quotedWAMessage, getFileB
       // si es más largo, se ajusta al tiempo total del sticker sin cortar fotogramas.
       const args = ['-f', 'concat', '-safe', '0', '-i', frames.concatPath];
       if (audio) args.push('-i', audioInput);
-      args.push('-map', '0:v:0', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-pix_fmt', 'yuv420p', '-fps_mode', 'vfr');
+      args.push('-map', '0:v:0', '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-pix_fmt', 'yuv420p', '-fps_mode', 'vfr');
       if (audio) args.push('-map', '1:a:0', '-af', 'apad', '-c:a', 'aac', '-b:a', '128k');
       else args.push('-an');
       // Un frame final repetido permite que el último intervalo también se escriba.
