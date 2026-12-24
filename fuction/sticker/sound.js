@@ -18,7 +18,7 @@ const webpMux = require('node-webpmux');
 const AUDIO_MIMETYPE = 'audio/ogg; codecs=opus';
 const MAX_SECONDS = 30;
 const MAX_VALIDATION_SECONDS = 31;
-const MAX_SOUND_BYTES = 2 * 1024 * 1024;
+const MAX_SOUND_BYTES = 1024 * 1024;
 const STICKER_AUDIO_FIELD = 26;
 const SOUND_WRAPPER_FIELD = 134;
 const FUTURE_PROOF_MESSAGE_FIELD = 1;
@@ -465,7 +465,7 @@ async function crearStickerConSonido(sock, chatJid, videoMessage, { quoted, seco
         throw new Error('No se generaron correctamente los archivos multimedia.');
       }
       if (audioStat.size + stickerStat.size > MAX_SOUND_BYTES) {
-        throw new Error('El sticker con sonido supera el límite final de 2 MB.');
+        throw new Error('El sticker con sonido supera el límite final de 1 MB.');
       }
     }
     if (cacheValida) {
@@ -507,7 +507,7 @@ async function crearStickerConSonido(sock, chatJid, videoMessage, { quoted, seco
       );
       await aplicarMetadatosSticker(webp, { packname, author, categories });
       const stickerStat = fs.statSync(webp);
-      if (stickerStat.size + audioStat.size > MAX_SOUND_BYTES) throw new Error('El sticker con sonido supera el límite final de 2 MB.');
+      if (stickerStat.size + audioStat.size > MAX_SOUND_BYTES) throw new Error('El sticker con sonido supera el límite final de 1 MB.');
       if (audioStat.size < 1024 || stickerStat.size < 1024) throw new Error('No se generaron correctamente los archivos multimedia.');
 
       if (cacheDir) {
@@ -525,7 +525,7 @@ async function crearStickerConSonido(sock, chatJid, videoMessage, { quoted, seco
 
     const audioStat = fs.statSync(ogg);
     const stickerStat = fs.statSync(webp);
-    if (stickerStat.size + audioStat.size > MAX_SOUND_BYTES) throw new Error('El sticker con sonido supera el límite final de 2 MB.');
+    if (stickerStat.size + audioStat.size > MAX_SOUND_BYTES) throw new Error('El sticker con sonido supera el límite final de 1 MB.');
 
     // Al reemplazar el sonido, el hash EXIF anterior queda obsoleto. Se calcula
     // sobre el Ogg/Opus sin cifrar y se escribe en el WebP antes de subir ambos.
@@ -534,7 +534,7 @@ async function crearStickerConSonido(sock, chatJid, videoMessage, { quoted, seco
     audioParaHash.fill(0);
     await aplicarMetadatosSticker(webp, { packname, author, categories, soundSha256 });
     const stickerFinalStat = fs.statSync(webp);
-    if (stickerFinalStat.size + audioStat.size > MAX_SOUND_BYTES) throw new Error('El sticker con sonido supera el límite final de 2 MB.');
+    if (stickerFinalStat.size + audioStat.size > MAX_SOUND_BYTES) throw new Error('El sticker con sonido supera el límite final de 1 MB.');
 
     // Los únicos búferes en RAM son los dos archivos finales, ya pequeños y acotados.
     const audioBuffer = fs.readFileSync(ogg);
