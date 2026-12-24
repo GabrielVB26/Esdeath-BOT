@@ -10,6 +10,9 @@ const root = path.join(process.cwd(), 'settings', 'cache', 'sticker-queue');
 const jobsDir = path.join(root, 'jobs');
 const statePath = path.join(root, 'pending.json');
 const trabajos = [];
+const trabajosImagen = [];
+const imagenesActivas = new Set();
+const MAX_IMAGENES_SIMULTANEAS = 2;
 const recuperadores = new Map();
 const esperasVacio = new Set();
 const esperasActivo = new Set();
@@ -36,6 +39,8 @@ function escribirEstado() {
   const pendientes = [];
   if (activo?.descriptor) pendientes.push(activo.descriptor);
   for (const t of trabajos) if (t.descriptor) pendientes.push(t.descriptor);
+  for (const t of imagenesActivas) if (t.descriptor) pendientes.push(t.descriptor);
+  for (const t of trabajosImagen) if (t.descriptor) pendientes.push(t.descriptor);
   const tmp = `${statePath}.${process.pid}.tmp`;
   fs.writeFileSync(tmp, JSON.stringify({ version: 1, updatedAt: Date.now(), jobs: pendientes }, replacer));
   fs.renameSync(tmp, statePath);
@@ -44,7 +49,7 @@ function limpiarTrabajo(t) {
   if (t?.cleanupDir) { try { fs.rmSync(t.cleanupDir, { recursive: true, force: true }); } catch {} }
 }
 function resolverVacio() {
-  if (activo || trabajos.length) return;
+  if (activo || trabajos.length || trabajosImagen.length || imagenesActivas.size) return;
   for (const resolve of esperasVacio) resolve(true);
   esperasVacio.clear();
   escribirEstado();
@@ -108,6 +113,46 @@ function encolarTrabajoPersistente(tipo, payload, tarea, opciones = {}) {
     void ejecutarCola();
   });
 }
+function encolarTrabajoImagenPersistente(tipo, payload, tarea, opciones = {}) {
+  if (typeof tarea !== 'function' || !recuperadores.has(tipo)) {
+    if (opciones.cleanupDir) { try { fs.rmSync(opciones.cleanupDir, { recursive: true, force: true }); } catch {} }
+    return Promise.reject(new Error(`No hay recuperador registrado para el trabajo ${tipo}.`));
+  }
+  if (!aceptando) {
+    if (opciones.cleanupDir) { try { fs.rmSync(opciones.cleanupDir, { recursive: true, force: true }); } catch {} }
+    return Promise.reject(new Error('Esdeath-BOT está preparando una actualización. Inténtalo cuando termine.'));
+  }
+  const id = opciones.id || crypto.randomUUID();
+  const descriptor = { id, type: tipo, payload, queuedAt: Date.now(), cleanupDir: opciones.cleanupDir || null };
+  const job = { descriptor, tarea, cleanupDir: opciones.cleanupDir || null, queuedAt: descriptor.queuedAt };
+  return new Promise((resolve, reject) => {
+    job.resolve = resolve; job.reject = reject;
+    trabajosImagen.push(job);
+    try { escribirEstado(); } catch (error) { trabajosImagen.pop(); limpiarTrabajo(job); reject(error); return; }
+    void ejecutarImagenesParalelas();
+  });
+}
+function ejecutarImagenesParalelas() {
+  if (pausada) return;
+  while (trabajosImagen.length && imagenesActivas.size < MAX_IMAGENES_SIMULTANEAS) {
+    const trabajo = trabajosImagen.shift();
+    imagenesActivas.add(trabajo);
+    escribirEstado();
+    Promise.resolve().then(() => trabajo.tarea()).then(
+      resultado => trabajo.resolve?.(resultado),
+      error => {
+        trabajo.reject?.(error);
+        console.error('[STICKER-IMAGE] Trabajo fallido:', error?.message || error);
+      }
+    ).finally(() => {
+      limpiarTrabajo(trabajo);
+      imagenesActivas.delete(trabajo);
+      escribirEstado();
+      ejecutarImagenesParalelas();
+      resolverVacio();
+    });
+  }
+}
 function registrarRecuperador(tipo, handler) {
   if (typeof handler === 'function') recuperadores.set(tipo, handler);
 }
@@ -151,12 +196,12 @@ function esperarConjunto(set, condicionCumplida, timeoutMs) {
   });
 }
 function esperarTrabajoActivo(timeoutMs = 120000) {
-  return esperarConjunto(esperasActivo, () => !activo, timeoutMs);
+  return esperarConjunto(esperasActivo, () => !activo && imagenesActivas.size === 0, timeoutMs);
 }
 function esperarColaInactiva(timeoutMs = 120000) {
-  return esperarConjunto(esperasVacio, () => !procesando && !activo && !trabajos.length, timeoutMs);
+  return esperarConjunto(esperasVacio, () => !procesando && !activo && !trabajos.length && !trabajosImagen.length && imagenesActivas.size === 0, timeoutMs);
 }
-function obtenerEstadoCola() { return { enEspera: trabajos.length, procesando: Boolean(activo), pausada, aceptando, persistentes: trabajos.filter(t => t.descriptor).length + (activo?.descriptor ? 1 : 0) }; }
+function obtenerEstadoCola() { return { enEspera: trabajos.length, procesando: Boolean(activo), pausada, aceptando, persistentes: trabajos.filter(t => t.descriptor).length + (activo?.descriptor ? 1 : 0), imagenesEnEspera: trabajosImagen.length, imagenesActivas: imagenesActivas.size }; }
 function comprobarMemoria() { return process.memoryUsage().rss; }
 function obtenerDirectorioTrabajo(id = crypto.randomUUID()) { asegurarDirs(); const dir = path.join(jobsDir, String(id).replace(/[^a-z0-9_-]/gi, '_')); fs.mkdirSync(dir, { recursive: true }); return dir; }
 function limpiarTemporalesAbandonados() {
@@ -186,4 +231,4 @@ function limpiarTemporalesAbandonados() {
   return eliminados;
 }
 
-module.exports = { serializarPayload, encolarProcesamientoSticker, encolarTrabajoPersistente, registrarRecuperador, establecerContexto, recuperarPendientes, obtenerDirectorioTrabajo, limpiarTemporalesAbandonados, obtenerEstadoCola, comprobarMemoria, cerrarEntradaColaSticker, pausarColaSticker, reanudarColaSticker, esperarColaInactiva, esperarTrabajoActivo };
+module.exports = { serializarPayload, encolarProcesamientoSticker, encolarTrabajoPersistente, encolarTrabajoImagenPersistente, registrarRecuperador, establecerContexto, recuperarPendientes, obtenerDirectorioTrabajo, limpiarTemporalesAbandonados, obtenerEstadoCola, comprobarMemoria, cerrarEntradaColaSticker, pausarColaSticker, reanudarColaSticker, esperarColaInactiva, esperarTrabajoActivo };
