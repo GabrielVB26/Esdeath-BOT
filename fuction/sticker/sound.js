@@ -429,7 +429,7 @@ async function crearStickerConSonido(sock, chatJid, videoMessage, { quoted, seco
       await aplicarMetadatosSticker(webp, { packname, author, categories });
       const stickerStat = fs.statSync(webp);
       if (stickerStat.size + audioAjustadoStat.size > MAX_SOUND_BYTES) throw new Error('El sticker con sonido supera el límite final de 1 MB.');
-      if (audioStat.size < 1024 || stickerStat.size < 1024) throw new Error('No se generaron correctamente los archivos multimedia.');
+      if (audioAjustadoStat.size < 1024 || stickerStat.size < 1024) throw new Error('No se generaron correctamente los archivos multimedia.');
 
       if (cacheDir) {
         fs.mkdirSync(cacheDir, { recursive: true });
