@@ -84,14 +84,18 @@ async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes =
     else principal = { fps: 8, resolucion: 384, calidad: 54 };
   }
 
-  const perfiles = [
-    principal,
-    {
-      fps: Math.max(4, principal.fps - 2),
-      resolucion: Math.max(160, Math.floor(principal.resolucion * 0.78 / 2) * 2),
-      calidad: Math.max(18, principal.calidad - 14)
-    }
-  ];
+  const pesoOriginal = fs.statSync(input).size;
+  if (pesoOriginal <= 1024 * 1024) {
+    // En .s, el origen liviano recibe primero el perfil estándar de alta calidad.
+    principal = { fps: 15, resolucion: 512, calidad: 82 };
+  }
+  const perfiles = [principal];
+  const segundo = {
+    fps: Math.max(4, principal.fps - 2),
+    resolucion: Math.max(160, Math.floor(principal.resolucion * 0.78 / 2) * 2),
+    calidad: Math.max(18, principal.calidad - 14)
+  };
+  if (segundo.fps !== principal.fps || segundo.resolucion !== principal.resolucion || segundo.calidad !== principal.calidad) perfiles.push(segundo);
   let bytes = 0, ultimoError = '';
 
   for (let intento = 0; intento < perfiles.length; intento++) {
@@ -117,8 +121,21 @@ async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes =
     } finally {
       try { fs.rmSync(temporal, { force: true }); } catch {}
     }
+
+    // Solo se llega aquí cuando el intento anterior no cupo. Se calcula una
+    // reducción proporcional al exceso y se sigue hasta cumplir el límite.
+    if (intento === perfiles.length - 1) {
+      const anterior = perfil;
+      const factor = Math.max(0.60, Math.min(0.97, Math.sqrt(limiteBytes / Math.max(bytes, 1)) * 0.985));
+      const siguiente = {
+        fps: Math.max(1, Math.min(anterior.fps - 1, Math.floor(anterior.fps * factor))),
+        resolucion: Math.max(64, Math.min(anterior.resolucion - 2, Math.floor(anterior.resolucion * factor / 2) * 2)),
+        calidad: Math.max(1, Math.min(anterior.calidad - 1, anterior.calidad - Math.max(1, Math.ceil((1 - factor) * 30))))
+      };
+      if (siguiente.fps !== anterior.fps || siguiente.resolucion !== anterior.resolucion || siguiente.calidad !== anterior.calidad) perfiles.push(siguiente);
+    }
   }
-  throw new Error(`No se pudo ajustar el sticker al límite en dos conversiones como máximo; último tamaño: ${bytes} bytes; último error: ${ultimoError || 'sin resultado'}.`);
+  throw new Error(`No se pudo ajustar el sticker al límite tras ${perfiles.length} conversiones; último tamaño: ${bytes} bytes; último error: ${ultimoError || 'sin resultado'}.`);
 }
 async function aplicarMetadatos(stickerPath, options = {}) {
   if (!options.packname && !options.author) return;
