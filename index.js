@@ -3554,12 +3554,12 @@ case 's2': {
   const video = unwrapMedia(info.message) || unwrapMedia(quotedMessage);
 
   if (!video) {
-    return enviar('❄️ Envía o responde a un vídeo con sonido de máximo 32 segundos.');
+    return enviar('❄️ Envía o responde a un vídeo con sonido de máximo 30 segundos.');
   }
   if (!video.seconds || Number(video.seconds) <= 0) {
     return enviar('⚠️ No pude determinar la duración del vídeo. Intenta enviarlo nuevamente.');
   }
-  if (Number(video.seconds) > 32) return enviar('❄️ El vídeo con sonido debe durar 32 segundos o menos.');
+  if (Number(video.seconds) > 32) return enviar('❄️ El vídeo con sonido debe durar 30 segundos o menos.');
 
   try {
     const { encolarStickerConSonido, obtenerEstadoCola } = require('./fuction/sticker/sound');
