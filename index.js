@@ -3562,8 +3562,8 @@ case 's2': {
   if (Number(video.seconds) > 32) return enviar('❄️ El vídeo con sonido debe durar 30 segundos o menos.');
 
   try {
-    const { encolarStickerConSonido, obtenerEstadoCola } = require('./fuction/sticker/sound');
-    const estado = obtenerEstadoCola();
+    const { encolarStickerConSonido, obtenerEstadoColaS2 } = require('./fuction/sticker/sound');
+    const estado = obtenerEstadoColaS2(video);
     const posicion = estado.enEspera + (estado.procesando ? 1 : 0) + 1;
     if (posicion > 1) {
       void enviar(`❄️ *Creando sticker con sonido, espera un momento... (Puesto ${formatoNumeroVE(posicion, 0)})*`);
