@@ -303,8 +303,8 @@ async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes =
   let principal;
 
   if (modoSonido && sinReducir) {
-    // Los vídeos de hasta 1 MB reciben una sola codificación normal de alta
-    // calidad; no entran en el ciclo de reducción adaptativa.
+    // Los vídeos de hasta 1 MB empiezan con una codificación normal rápida.
+    // Si el WebP excede el presupuesto, el bucle activa la reducción adaptativa.
     principal = { fps: 15, resolucion: 512, calidad: 82 };
   } else if (modoSonido) {
     if (presupuesto >= 0.82) {
@@ -334,15 +334,15 @@ async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes =
     else principal = { fps: 8, resolucion: 384, calidad: 54 };
   }
 
+  // Siempre se intenta primero el perfil normal. Si el origen es liviano,
+  // solo se reduce después de comprobar que el WebP excede el presupuesto.
   const perfiles = [principal];
-  if (!sinReducir) {
-    const segundo = {
-      fps: Math.max(4, principal.fps - 2),
-      resolucion: Math.max(160, Math.floor(principal.resolucion * 0.78 / 2) * 2),
-      calidad: Math.max(18, principal.calidad - 14)
-    };
-    if (segundo.fps !== principal.fps || segundo.resolucion !== principal.resolucion || segundo.calidad !== principal.calidad) perfiles.push(segundo);
-  }
+  const segundo = {
+    fps: Math.max(4, principal.fps - 2),
+    resolucion: Math.max(160, Math.floor(principal.resolucion * 0.78 / 2) * 2),
+    calidad: Math.max(18, principal.calidad - 14)
+  };
+  if (segundo.fps !== principal.fps || segundo.resolucion !== principal.resolucion || segundo.calidad !== principal.calidad) perfiles.push(segundo);
 
   let bytes = 0, ultimoError = '';
   for (let intento = 0; intento < perfiles.length; intento++) {
@@ -369,7 +369,7 @@ async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes =
       try { fs.rmSync(temporal, { force: true }); } catch {}
     }
 
-    if (!sinReducir && intento === perfiles.length - 1) {
+    if (intento === perfiles.length - 1) {
       const anterior = perfil;
       const factor = Math.max(0.68, Math.min(0.97, Math.sqrt(limiteBytes / Math.max(bytes, 1)) * 0.985));
       const siguiente = {
@@ -381,9 +381,7 @@ async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes =
     }
   }
 
-  throw new Error(sinReducir
-    ? `El vídeo está dentro del límite de origen, pero su conversión estándar no cabe en 1 MB sin reducir calidad; WebP: ${bytes} bytes; presupuesto: ${limiteBytes} bytes.`
-    : `No se pudo ajustar el sticker al límite tras ${perfiles.length} conversiones adaptativas; último tamaño: ${bytes} bytes; último error: ${ultimoError || 'sin resultado'}.`);
+  throw new Error(`No se pudo ajustar el sticker al límite tras ${perfiles.length} conversiones; último tamaño: ${bytes} bytes; último error: ${ultimoError || 'sin resultado'}.`);
 }
 function leerVarint(buffer, state) {
   let value = 0n;
