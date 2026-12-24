@@ -2878,9 +2878,9 @@ case 'help': {
         await globalThis.__ESDEATH_MENU_AUDIO_DOWNLOAD;
       }
       const { encolarStickerConSonido } = require('./fuction/sticker/sound');
-      await encolarStickerConSonido(sock, from, { __localPath: sourcePath, seconds: 30 }, {
+      await encolarStickerConSonido(sock, from, { __localPath: sourcePath, seconds: 32 }, {
         quoted: info,
-        seconds: 30,
+        seconds: 32,
         cacheKey: 'menu-audio-v1',
         packname: `❄️ Esdeath-BOT\n👤 Solicitado por: ${String(pushname || nome || senderNumber || 'Usuario').replace(/[\r\n]+/g, ' ').trim().slice(0, 60)}`
       });
