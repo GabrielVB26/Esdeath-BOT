@@ -294,14 +294,22 @@ function obtenerDuracionVideo(input, fallback = 0) {
   });
 }
 
-async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes = 1024 * 1024, modoSonido = false) {
-  // El presupuesto real se conoce antes de codificar; en .s2 ya se descontó el audio.
+async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes = 1024 * 1024, modoSonido = false, opciones = {}) {
   const limiteBytes = Math.max(24 * 1024, maxBytes - 24 * 1024);
   const segundos = Math.max(1, Number(duracion) || 32);
   const presupuesto = limiteBytes / (1024 * 1024);
+  const pesoOriginal = Number(opciones.pesoOriginal) || fs.statSync(input).size;
+  const sinReducir = modoSonido && pesoOriginal <= MAX_SOUND_BYTES;
   let principal;
 
-  if (modoSonido) {
+  if (modoSonido && sinReducir) {
+    // Los vídeos de hasta 1 MB reciben una sola codificación normal de alta
+    // calidad; no entran en el ciclo de reducción adaptativa.
+    if (segundos <= 6) principal = { fps: 15, resolucion: 512, calidad: 82 };
+    else if (segundos <= 12) principal = { fps: 12, resolucion: 480, calidad: 78 };
+    else if (segundos <= 20) principal = { fps: 10, resolucion: 448, calidad: 74 };
+    else principal = { fps: 8, resolucion: 384, calidad: 70 };
+  } else if (modoSonido) {
     if (presupuesto >= 0.82) {
       if (segundos <= 6) principal = { fps: 15, resolucion: 512, calidad: 76 };
       else if (segundos <= 12) principal = { fps: 12, resolucion: 448, calidad: 62 };
@@ -311,6 +319,17 @@ async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes =
     else if (presupuesto >= 0.48) principal = { fps: 6, resolucion: 256, calidad: 34 };
     else if (presupuesto >= 0.32) principal = { fps: 5, resolucion: 224, calidad: 28 };
     else principal = { fps: 4, resolucion: 192, calidad: 22 };
+
+    // El peso de origen sirve como estimación inicial para que los vídeos
+    // extremadamente grandes no empiecen con un perfil innecesariamente alto.
+    const factorPeso = Math.max(0.55, Math.min(0.96, Math.sqrt(MAX_SOUND_BYTES / pesoOriginal)));
+    if (factorPeso < 0.96) {
+      principal = {
+        fps: Math.max(4, Math.floor(principal.fps * factorPeso)),
+        resolucion: Math.max(160, Math.floor(principal.resolucion * factorPeso / 2) * 2),
+        calidad: Math.max(18, Math.floor(principal.calidad - (1 - factorPeso) * 28))
+      };
+    }
   } else {
     if (segundos <= 6) principal = { fps: 15, resolucion: 512, calidad: 78 };
     else if (segundos <= 12) principal = { fps: 12, resolucion: 480, calidad: 70 };
@@ -318,16 +337,16 @@ async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes =
     else principal = { fps: 8, resolucion: 384, calidad: 54 };
   }
 
-  const perfiles = [
-    principal,
-    {
+  const perfiles = [principal];
+  if (!sinReducir) {
+    perfiles.push({
       fps: Math.max(4, principal.fps - 2),
       resolucion: Math.max(160, Math.floor(principal.resolucion * 0.78 / 2) * 2),
       calidad: Math.max(18, principal.calidad - 14)
-    }
-  ];
-  let bytes = 0, ultimoError = '';
+    });
+  }
 
+  let bytes = 0, ultimoError = '';
   for (let intento = 0; intento < perfiles.length; intento++) {
     const perfil = perfiles[intento];
     const temporal = `${output}.${intento}.tmp.webp`;
@@ -351,8 +370,22 @@ async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes =
     } finally {
       try { fs.rmSync(temporal, { force: true }); } catch {}
     }
+
+    if (!sinReducir && intento === perfiles.length - 1) {
+      const anterior = perfil;
+      const factor = Math.max(0.68, Math.min(0.97, Math.sqrt(limiteBytes / Math.max(bytes, 1)) * 0.985));
+      const siguiente = {
+        fps: Math.max(2, Math.min(anterior.fps - 1, Math.floor(anterior.fps * factor))),
+        resolucion: Math.max(96, Math.min(anterior.resolucion - 2, Math.floor(anterior.resolucion * factor / 2) * 2)),
+        calidad: Math.max(5, Math.min(anterior.calidad - 1, anterior.calidad - Math.max(1, Math.ceil((1 - factor) * 30))))
+      };
+      if (siguiente.fps !== anterior.fps || siguiente.resolucion !== anterior.resolucion || siguiente.calidad !== anterior.calidad) perfiles.push(siguiente);
+    }
   }
-  throw new Error(`No se pudo ajustar el sticker al límite en dos conversiones como máximo; último tamaño: ${bytes} bytes; último error: ${ultimoError || 'sin resultado'}.`);
+
+  throw new Error(sinReducir
+    ? `El vídeo está dentro del límite de origen, pero su conversión estándar no cabe en 1 MB sin reducir calidad; WebP: ${bytes} bytes; presupuesto: ${limiteBytes} bytes.`
+    : `No se pudo ajustar el sticker al límite tras ${perfiles.length} conversiones adaptativas; último tamaño: ${bytes} bytes; último error: ${ultimoError || 'sin resultado'}.`);
 }
 function leerVarint(buffer, state) {
   let value = 0n;
@@ -524,8 +557,9 @@ async function crearStickerConSonido(sock, chatJid, videoMessage, { quoted, seco
       if (presupuestoWebP <= 32 * 1024) throw new Error('El audio supera el tamaño disponible para crear el sticker.');
       // Igual que el proyecto de referencia: la pista Opus final determina la
       // duración objetivo del WebP, no la duración aproximada del contenedor MP4.
+      const pesoOriginal = fs.statSync(input).size;
       resultado = await crearWebPAdaptativo(input, webp, duracionAudioCodificada, (args, timeoutMs) =>
-        ejecutarFFmpeg(args, { timeoutMs: timeoutMs || 90000 }), presupuestoWebP, true
+        ejecutarFFmpeg(args, { timeoutMs: timeoutMs || 90000 }), presupuestoWebP, true, { pesoOriginal }
       );
       if (duracionAudioCodificada > MAX_VALIDATION_SECONDS) {
         throw new Error('El audio convertido debe durar 30 segundos o menos.');
@@ -682,14 +716,32 @@ async function encolarStickerConAudio(sock, chatJid, stickerPath, audioMessage, 
     return ejecutarAudioDesdeMensaje(sock, chatJid, payload, cleanupDir);
   }, { cleanupDir, id });
 }
+function obtenerPesoVideoBytes(videoMessage) {
+  try {
+    if (videoMessage?.__localPath) return fs.statSync(videoMessage.__localPath).size;
+  } catch {}
+  const raw = videoMessage?.fileLength;
+  const valor = raw && typeof raw.toNumber === 'function' ? raw.toNumber() : Number(raw);
+  return Number.isFinite(valor) && valor >= 0 ? valor : null;
+}
+function obtenerEstadoColaS2(videoMessage) {
+  const peso = typeof videoMessage === 'number' ? videoMessage : obtenerPesoVideoBytes(videoMessage);
+  const rapida = peso !== null && peso <= MAX_SOUND_BYTES;
+  const estado = obtenerEstadoCola();
+  return rapida
+    ? { enEspera: estado.s2RapidaEnEspera, procesando: estado.s2RapidaActiva, peso, cola: 'rapida' }
+    : { enEspera: estado.s2PesadaEnEspera, procesando: estado.s2PesadaActiva, peso, cola: 'pesada' };
+}
 async function encolarStickerConSonido(sock, chatJid, videoMessage, options = {}) {
   const id = require('crypto').randomUUID();
   const cleanupDir = cola.obtenerDirectorioTrabajo(id);
   const payload = serializar({ chatJid, videoMessage, options, cleanupDir });
-  return cola.encolarTrabajoPersistente('sticker-sound', payload, async () => {
+  const peso = obtenerPesoVideoBytes(videoMessage);
+  const queueLane = peso !== null && peso <= MAX_SOUND_BYTES ? 's2-rapida' : 's2-pesada';
+  return cola.encolarTrabajoPersistentePorPeso('sticker-sound', payload, async () => {
     const media = await prepararVideoSonido(videoMessage, cleanupDir);
     return crearStickerConSonido(sock, chatJid, media, options);
-  }, { cleanupDir, id });
+  }, { cleanupDir, id, queueLane });
 }
 
-module.exports = { encolarStickerConSonido, encolarStickerConAudio, obtenerEstadoCola, instalarParcheAudio };
+module.exports = { encolarStickerConSonido, encolarStickerConAudio, obtenerEstadoCola, obtenerEstadoColaS2, obtenerPesoVideoBytes, instalarParcheAudio };
