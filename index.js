@@ -3460,7 +3460,7 @@ case 's2': {
   if (!video.seconds || Number(video.seconds) <= 0) {
     return enviar('⚠️ No pude determinar la duración del vídeo. Intenta enviarlo nuevamente.');
   }
-  if (Number(video.seconds) > 31) return enviar('❄️ El vídeo con sonido debe durar 30 segundos o menos.');
+  if (Number(video.seconds) > 32) return enviar('❄️ El vídeo con sonido debe durar 30 segundos o menos.');
 
   try {
     const { encolarStickerConSonido, obtenerEstadoCola } = require('./fuction/sticker/sound');
@@ -3509,7 +3509,7 @@ case 'sticker':
       owgi = null;
     }
     
-  } else if(boij && boij.seconds <= 31){
+  } else if(boij && boij.seconds <= 32){
     try {
       await enviar(`❄️ *Creando sticker, espera un momento...*`)
       const { encolarStickerVideo } = require('./fuction/sticker/video-optimized')
