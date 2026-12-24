@@ -113,24 +113,12 @@ async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes =
       if (!generado) throw new Error(`WebP inválido o demasiado pequeño: ${ultimoBytes} bytes`);
 
       if (ultimoBytes <= limiteBytes) {
-        const distancia = Math.abs(objetivoBytes - ultimoBytes);
-        if (!mejor || distancia < mejor.distancia) {
-          const copia = `${output}.${intento}.best.tmp.webp`;
-          // Cada candidato usa una ruta propia: copiar primero y borrar después
-          // sobre la misma ruta eliminaba también el archivo recién copiado.
-          fs.copyFileSync(temporal, copia);
-          if (mejor?.path) fs.rmSync(mejor.path, { force: true });
-          mejor = { path: copia, bytes: ultimoBytes, perfil: { ...perfil }, distancia };
-        }
-        if (ultimoBytes >= objetivoBytes * 0.97) break;
-        const factor = Math.max(1.06, Math.min(1.24, Math.sqrt(objetivoBytes / ultimoBytes)));
-        const siguiente = {
-          fps: Math.min(15, Math.max(perfil.fps + 1, Math.round(perfil.fps * Math.min(1.16, factor)))),
-          resolucion: Math.min(512, Math.max(perfil.resolucion + 16, Math.round(perfil.resolucion * factor / 2) * 2)),
-          calidad: Math.min(90, Math.max(perfil.calidad + 4, Math.round(perfil.calidad + (factor - 1) * 35)))
-        };
-        if (siguiente.fps === perfil.fps && siguiente.resolucion === perfil.resolucion && siguiente.calidad === perfil.calidad) break;
-        perfil = siguiente;
+        const copia = `${output}.${intento}.best.tmp.webp`;
+        // Si ya cumple el presupuesto, conservarlo y terminar sin reconversiones.
+        fs.copyFileSync(temporal, copia);
+        if (mejor?.path) fs.rmSync(mejor.path, { force: true });
+        mejor = { path: copia, bytes: ultimoBytes, perfil: { ...perfil } };
+        break;
       } else {
         const factor = Math.max(0.62, Math.min(0.94, Math.sqrt(objetivoBytes / ultimoBytes) * 0.98));
         const siguiente = {
