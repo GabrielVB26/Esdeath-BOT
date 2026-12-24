@@ -446,11 +446,11 @@ async function crearStickerConSonido(sock, chatJid, videoMessage, { quoted, seco
       fs.copyFileSync(videoMessage.__localStickerPath, webp);
       const duracionOriginal = await obtenerDuracionPistaAudio(videoMessage.__localAudioPath);
       if (duracionOriginal > MAX_VALIDATION_SECONDS) {
-        throw new Error('El audio seleccionado debe durar 32 segundos o menos.');
+        throw new Error('El audio seleccionado debe durar 30 segundos o menos.');
       }
       duracion = obtenerDuracionWebP(webp);
       if (duracion > MAX_VALIDATION_SECONDS) {
-        throw new Error('La animación seleccionada debe durar 32 segundos o menos.');
+        throw new Error('La animación seleccionada debe durar 30 segundos o menos.');
       }
       // Las duraciones de audio y WebP pueden diferir ligeramente por la
       // temporización de paquetes y los metadatos del contenedor. La duración
@@ -465,7 +465,7 @@ async function crearStickerConSonido(sock, chatJid, videoMessage, { quoted, seco
       resultado.perfil = { resolucion: 320, fps: 0, calidad: 0 };
       const duracionAudioCodificada = await obtenerDuracionPistaAudio(ogg);
       if (duracionAudioCodificada > MAX_VALIDATION_SECONDS) {
-        throw new Error('El audio convertido debe durar 32 segundos o menos.');
+        throw new Error('El audio convertido debe durar 30 segundos o menos.');
       }
       ajustarDuracionWebPAlAudio(webp, duracionAudioCodificada);
       duracion = await comprobarSincronizacionSticker(webp, ogg);
@@ -499,11 +499,11 @@ async function crearStickerConSonido(sock, chatJid, videoMessage, { quoted, seco
       await descargarVideoADisco(videoMessage, input, downloadContentFromMessage);
       duracion = await obtenerDuracionVideo(input, 0);
       if (!Number.isFinite(duracion) || duracion <= 0) throw new Error('No se pudo determinar la duración real del vídeo.');
-      if (duracion > MAX_VALIDATION_SECONDS) throw new Error('El vídeo con sonido debe durar 32 segundos o menos.');
+      if (duracion > MAX_VALIDATION_SECONDS) throw new Error('El vídeo con sonido debe durar 30 segundos o menos.');
       // Se conserva la duración real completa dentro del margen de validación.
 
       const duracionAudioOrigen = await obtenerDuracionPistaAudio(input);
-      if (duracionAudioOrigen > MAX_VALIDATION_SECONDS) throw new Error('La pista de audio del vídeo debe durar 32 segundos o menos.');
+      if (duracionAudioOrigen > MAX_VALIDATION_SECONDS) throw new Error('La pista de audio del vídeo debe durar 30 segundos o menos.');
       // No rechazar vídeos cortos por diferencias entre la duración del
       // contenedor y el último paquete de audio. Se conserva el Opus completo
       // y se alinea la animación con la pista codificada más adelante.
@@ -518,7 +518,7 @@ async function crearStickerConSonido(sock, chatJid, videoMessage, { quoted, seco
       const audioStat = fs.statSync(ogg);
       const duracionAudioCodificada = await obtenerDuracionPistaAudio(ogg);
       if (!Number.isFinite(duracionAudioCodificada) || duracionAudioCodificada <= 0 || duracionAudioCodificada > MAX_VALIDATION_SECONDS) {
-        throw new Error('La duración del audio convertido no es válida; el máximo permitido es 32 segundos.');
+        throw new Error('La duración del audio convertido no es válida; el máximo permitido es 30 segundos.');
       }
       const presupuestoWebP = MAX_SOUND_BYTES - audioStat.size;
       if (presupuestoWebP <= 32 * 1024) throw new Error('El audio supera el tamaño disponible para crear el sticker.');
@@ -528,7 +528,7 @@ async function crearStickerConSonido(sock, chatJid, videoMessage, { quoted, seco
         ejecutarFFmpeg(args, { timeoutMs: timeoutMs || 90000 }), presupuestoWebP, true
       );
       if (duracionAudioCodificada > MAX_VALIDATION_SECONDS) {
-        throw new Error('El audio convertido debe durar 32 segundos o menos.');
+        throw new Error('El audio convertido debe durar 30 segundos o menos.');
       }
       ajustarDuracionWebPAlAudio(webp, duracionAudioCodificada);
       duracion = await comprobarSincronizacionSticker(webp, ogg);
