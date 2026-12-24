@@ -482,7 +482,7 @@ async function crearStickerConSonido(sock, chatJid, videoMessage, { quoted, seco
       try {
         const meta = JSON.parse(fs.readFileSync(cachedMeta, 'utf8'));
         const total = fs.statSync(cachedWebp).size + fs.statSync(cachedOgg).size;
-        if (meta.audioMode !== 2 || !Number.isFinite(Number(meta.duracion)) || Number(meta.duracion) <= 0 || total > MAX_SOUND_BYTES || total < 2048) throw new Error('Caché inválida');
+        if (meta.audioMode !== 3 || !Number.isFinite(Number(meta.duracion)) || Number(meta.duracion) <= 0 || total > MAX_SOUND_BYTES || total < 2048) throw new Error('Caché inválida');
         duracion = await comprobarSincronizacionSticker(cachedWebp, cachedOgg);
         resultado.perfil = meta.perfil || resultado.perfil;
         fs.copyFileSync(cachedWebp, webp);
@@ -543,7 +543,7 @@ async function crearStickerConSonido(sock, chatJid, videoMessage, { quoted, seco
         const tmpWebp = `${cachedWebp}.tmp`, tmpOgg = `${cachedOgg}.tmp`, tmpMeta = `${cachedMeta}.tmp`;
         fs.copyFileSync(webp, tmpWebp);
         fs.copyFileSync(ogg, tmpOgg);
-        fs.writeFileSync(tmpMeta, JSON.stringify({ audioMode: 2, duracion, perfil: resultado.perfil }, null, 2));
+        fs.writeFileSync(tmpMeta, JSON.stringify({ audioMode: 3, duracion, perfil: resultado.perfil }, null, 2));
         fs.renameSync(tmpWebp, cachedWebp);
         fs.renameSync(tmpOgg, cachedOgg);
         fs.renameSync(tmpMeta, cachedMeta);
