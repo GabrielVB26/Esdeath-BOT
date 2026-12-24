@@ -65,11 +65,14 @@ async function crearWebPAdaptativo(input, output, duracion, ejecutar) {
   // Planificador inspirado en DavidRamirez206 y coelhobugado: mide el coste
   // real por fotograma en muestras distribuidas y elige un escalón antes de
   // codificar el vídeo completo. Las mediciones se ejecutan en serie.
-  const limiteBytes = 1008 * 1024; // margen para EXIF y el contenedor final.
-  const calidadLadder = [60, 30, 12];
+  const limiteBytes = 2 * 1024 * 1024 - 16 * 1024; // reserva para EXIF y el contenedor final.
+  const calidadLadder = [100, 90, 60, 30, 12];
   // Escalera adaptada a nuestro máximo de 320 px y 30 segundos. Primero se
   // intenta conservar resolución/calidad; luego se equilibra fluidez y tamaño.
   const perfiles = [
+    { fps: 15, resolucion: 320, calidad: 100 },
+    { fps: 15, resolucion: 320, calidad: 90 },
+    { fps: 15, resolucion: 320, calidad: 80 },
     { fps: 15, resolucion: 320, calidad: 75 },
     { fps: 15, resolucion: 320, calidad: 60 },
     { fps: 12, resolucion: 320, calidad: 45 },
@@ -309,7 +312,6 @@ async function crearSticker(sock, chatJid, videoMessage, options = {}) {
     }
     const inputStat = fs.statSync(input);
     if (!inputStat.size) throw new Error('No se pudo descargar el vídeo.');
-    if (inputStat.size > 30 * 1024 * 1024) throw new Error('El vídeo supera el límite de 30 MB para proteger el servidor.');
 
     const duracion = await obtenerDuracionVideo(input, DURACION_MAXIMA);
     // Margen técnico de 31 s para diferencias de metadatos; se procesa como máximo 30 s.
@@ -319,7 +321,7 @@ async function crearSticker(sock, chatJid, videoMessage, options = {}) {
     const resultado = await crearWebPAdaptativo(input, output, Math.min(duracion, 30), ejecutarFFmpeg);
     await aplicarMetadatos(output, options);
     const generado = fs.statSync(output);
-    if (generado.size > 1024 * 1024) throw new Error('El sticker supera el límite final de 1 MB después de añadir los metadatos.');
+    if (generado.size > 2 * 1024 * 1024) throw new Error('El sticker supera el límite final de 2 MB después de añadir los metadatos.');
     const sticker = fs.readFileSync(output);
     const { quoted, ...stickerOptions } = options;
     try {
@@ -342,7 +344,7 @@ async function prepararVideo(videoMessage, inputPath) {
     await pipeline(stream, fs.createWriteStream(inputPath, { flags: 'wx' }));
   }
   const stat = await fs.promises.stat(inputPath);
-  if (!stat.size || stat.size > 30 * 1024 * 1024) throw new Error('El vídeo está vacío o supera el límite de 30 MB.');
+  if (!stat.size) throw new Error('El vídeo está vacío.');
   return { __localPath: inputPath };
 }
 cola.registrarRecuperador('sticker-video', async (payload, contexto) => {
