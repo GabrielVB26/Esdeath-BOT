@@ -25,9 +25,9 @@ buffer = await imageToWebp2(buff);
 }
 
 const stickerData = Buffer.isBuffer(buffer) ? buffer : fs.readFileSync(buffer);
-if (stickerData.length > 5 * 1024 * 1024) {
+if (stickerData.length > 2 * 1024 * 1024) {
   if (!Buffer.isBuffer(buffer)) { try { fs.unlinkSync(buffer); } catch {} }
-  throw new Error('El sticker supera el límite final de 5 MB.');
+  throw new Error('El sticker supera el límite final de 2 MB.');
 }
 await sock.sendMessage(from, { sticker: stickerData, ...options }, { quoted });
 return buffer;
@@ -44,7 +44,7 @@ buffer = await writeExifVid2(buff, options);
 buffer = await videoToWebp2(buff);
 }
 
-if (!buffer || !fs.existsSync(buffer) || fs.statSync(buffer).size > 5 * 1024 * 1024) throw new Error('El sticker supera el límite final de 5 MB o no se generó correctamente.');
+if (!buffer || !fs.existsSync(buffer) || fs.statSync(buffer).size > 2 * 1024 * 1024) throw new Error('El sticker supera el límite final de 2 MB o no se generó correctamente.');
 await sock.sendMessage(from, { sticker: { url: buffer }, ...options }, { quoted })
 return buffer;
 }
