@@ -65,7 +65,7 @@ async function crearWebPAdaptativo(input, output, duracion, ejecutar) {
   // Planificador inspirado en DavidRamirez206 y coelhobugado: mide el coste
   // real por fotograma en muestras distribuidas y elige un escalón antes de
   // codificar el vídeo completo. Las mediciones se ejecutan en serie.
-  const limiteBytes = 2 * 1024 * 1024 - 16 * 1024; // reserva para EXIF y el contenedor final.
+  const limiteBytes = 1024 * 1024 - 16 * 1024; // reserva para EXIF y el contenedor final.
   const calidadLadder = [100, 90, 60, 30, 12];
   // Escalera adaptada a nuestro máximo de 320 px y 30 segundos. Primero se
   // intenta conservar resolución/calidad; luego se equilibra fluidez y tamaño.
@@ -321,7 +321,7 @@ async function crearSticker(sock, chatJid, videoMessage, options = {}) {
     const resultado = await crearWebPAdaptativo(input, output, Math.min(duracion, 30), ejecutarFFmpeg);
     await aplicarMetadatos(output, options);
     const generado = fs.statSync(output);
-    if (generado.size > 2 * 1024 * 1024) throw new Error('El sticker supera el límite final de 2 MB después de añadir los metadatos.');
+    if (generado.size > 1024 * 1024) throw new Error('El sticker supera el límite final de 1 MB después de añadir los metadatos.');
     const sticker = fs.readFileSync(output);
     const { quoted, ...stickerOptions } = options;
     try {
