@@ -452,9 +452,9 @@ async function crearStickerConSonido(sock, chatJid, videoMessage, { quoted, seco
       if (duracion > MAX_VALIDATION_SECONDS) {
         throw new Error('La animación seleccionada debe durar 32 segundos o menos.');
       }
-      if (Math.abs(duracionOriginal - duracion) > 0.15) {
-        throw new Error('El audio seleccionado no cubre toda la duración de la animación. No se añadirá silencio ni se recortará el audio.');
-      }
+      // Las duraciones de audio y WebP pueden diferir ligeramente por la
+      // temporización de paquetes y los metadatos del contenedor. La duración
+      // final se alinea después con el Opus codificado, sin rechazar clips cortos.
       await ejecutarFFmpeg([
         '-i', videoMessage.__localAudioPath, '-map', '0:a:0', '-vn',
         '-af', 'asetpts=PTS-STARTPTS,aresample=48000',
@@ -504,9 +504,9 @@ async function crearStickerConSonido(sock, chatJid, videoMessage, { quoted, seco
 
       const duracionAudioOrigen = await obtenerDuracionPistaAudio(input);
       if (duracionAudioOrigen > MAX_VALIDATION_SECONDS) throw new Error('La pista de audio del vídeo debe durar 32 segundos o menos.');
-      if (Math.abs(duracionAudioOrigen - duracion) > 0.15) {
-        throw new Error(`La pista de audio original dura ${duracionAudioOrigen.toFixed(2)} s y el vídeo ${duracion.toFixed(2)} s. No se añadirá silencio ni se recortará el audio.`);
-      }
+      // No rechazar vídeos cortos por diferencias entre la duración del
+      // contenedor y el último paquete de audio. Se conserva el Opus completo
+      // y se alinea la animación con la pista codificada más adelante.
       await ejecutarFFmpeg([
         '-i', input, '-map', '0:a:0', '-vn',
         '-af', 'asetpts=PTS-STARTPTS,aresample=48000',
