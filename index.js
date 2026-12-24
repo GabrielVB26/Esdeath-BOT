@@ -3475,7 +3475,7 @@ case 's2': {
     const pack = `❄️ Esdeath-BOT\n👤 Solicitado por: ${pushname}`;
     await encolarStickerConSonido(sock, from, video, {
       quoted: info,
-      seconds: Math.min(30, Math.max(1, Number(video.seconds) || 30)),
+      seconds: Math.max(1, Number(video.seconds) || 30),
       packname: pack
     });
 
