@@ -147,6 +147,8 @@ function ejecutarImagenesParalelas() {
     ).finally(() => {
       limpiarTrabajo(trabajo);
       imagenesActivas.delete(trabajo);
+      for (const resolve of esperasActivo) resolve(true);
+      esperasActivo.clear();
       escribirEstado();
       ejecutarImagenesParalelas();
       resolverVacio();
@@ -178,7 +180,7 @@ async function recuperarPendientes(nuevoContexto = {}) {
 }
 function cerrarEntradaColaSticker() { aceptando = false; return obtenerEstadoCola(); }
 function pausarColaSticker() { pausada = true; return obtenerEstadoCola(); }
-function reanudarColaSticker() { aceptando = true; pausada = false; void ejecutarCola(); return obtenerEstadoCola(); }
+function reanudarColaSticker() { aceptando = true; pausada = false; void ejecutarCola(); void ejecutarImagenesParalelas(); return obtenerEstadoCola(); }
 function esperarConjunto(set, condicionCumplida, timeoutMs) {
   if (condicionCumplida()) return Promise.resolve(true);
   return new Promise(resolve => {
