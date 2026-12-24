@@ -141,63 +141,70 @@ async function obtenerDuracionVideo(input, fallback = MAX_SECONDS) {
 }
 
 async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes = 1024 * 1024) {
-  // Mantiene calidad alta y sigue reduciendo el perfil hasta cumplir el presupuesto.
-  // No limita artificialmente el número de intentos: los perfiles restantes son el respaldo.
+  // Una conversión principal calculada por duración y presupuesto; un único respaldo.
+  // Así se evita recorrer una escalera de perfiles que vuelve a codificar todo el vídeo.
   const limiteBytes = Math.max(24 * 1024, maxBytes - 24 * 1024);
-  const perfiles = [
-    { fps: 15, resolucion: 512, calidad: 82 },
-    { fps: 15, resolucion: 512, calidad: 76 },
-    { fps: 15, resolucion: 512, calidad: 70 },
-    { fps: 15, resolucion: 512, calidad: 64 },
-    { fps: 15, resolucion: 512, calidad: 58 },
-    { fps: 12, resolucion: 512, calidad: 54 },
-    { fps: 12, resolucion: 480, calidad: 50 },
-    { fps: 10, resolucion: 448, calidad: 44 },
-    { fps: 8, resolucion: 384, calidad: 38 },
-    { fps: 8, resolucion: 320, calidad: 32 },
-    { fps: 6, resolucion: 256, calidad: 24 },
-    { fps: 4, resolucion: 160, calidad: 12 },
-    { fps: 2, resolucion: 96, calidad: 5 },
-    { fps: 1, resolucion: 64, calidad: 1 }
-  ];
-  let indice = 0, bytes = 0, intentos = 0, ultimoError = '';
+  const segundos = Math.max(1, Math.min(30, Number(duracion) || 30));
+  const presupuesto = limiteBytes / (1024 * 1024);
+  let principal;
 
-  while (indice < perfiles.length) {
-    const perfil = perfiles[indice];
-    const temporal = `${output}.${intentos}.tmp.webp`;
-    intentos++;
+  if (segundos <= 6) principal = { fps: 15, resolucion: 512, calidad: 78 };
+  else if (segundos <= 12) principal = { fps: 12, resolucion: 480, calidad: 70 };
+  else if (segundos <= 20) principal = { fps: 10, resolucion: 448, calidad: 62 };
+  else principal = { fps: 8, resolucion: 384, calidad: 54 };
+
+  // En .s2 el audio ya está codificado: se adapta el primer perfil al espacio real restante.
+  if (presupuesto < 0.72) {
+    principal = {
+      fps: Math.max(6, principal.fps - 2),
+      resolucion: Math.min(448, principal.resolucion),
+      calidad: Math.max(42, principal.calidad - 8)
+    };
+  }
+  if (presupuesto < 0.52) {
+    principal = {
+      fps: Math.max(5, principal.fps - 1),
+      resolucion: Math.min(384, principal.resolucion),
+      calidad: Math.max(34, principal.calidad - 8)
+    };
+  }
+
+  const perfiles = [
+    principal,
+    {
+      fps: Math.max(5, principal.fps - 2),
+      resolucion: Math.max(256, Math.round(principal.resolucion * 0.85 / 2) * 2),
+      calidad: Math.max(28, principal.calidad - 14)
+    }
+  ];
+  let bytes = 0, ultimoError = '';
+
+  for (let intento = 0; intento < perfiles.length; intento++) {
+    const perfil = perfiles[intento];
+    const temporal = `${output}.${intento}.tmp.webp`;
     try {
       fs.rmSync(temporal, { force: true });
       await ejecutar([
-        '-i', input, '-t', String(duracion), '-an',
-        '-vf', `fps=${perfil.fps},scale=${perfil.resolucion}:${perfil.resolucion}:flags=bicubic,format=yuv420p`,
+        '-i', input, '-t', String(Math.min(segundos, 30)), '-an',
+        '-vf', `fps=${perfil.fps},scale=${perfil.resolucion}:${perfil.resolucion}:flags=fast_bilinear,format=yuv420p`,
         '-loop', '0', '-c:v', 'libwebp', '-lossless', '0',
         '-q:v', String(perfil.calidad), '-compression_level', '2',
         '-threads', '2', temporal
-      ], 30000);
+      ], 25000);
       bytes = fs.statSync(temporal).size;
       if (bytes >= 1024 && bytes <= limiteBytes) {
         fs.renameSync(temporal, output);
-        return { bytes, perfil, intentos, analisisCorrecto: false };
+        return { bytes, perfil, intentos: intento + 1, analisisCorrecto: false };
       }
-
       ultimoError = `el WebP generado ocupó ${bytes} bytes`;
-      if (bytes > limiteBytes) {
-        // Solo salta dos perfiles ante excesos muy grandes; nunca agota intentos por un tope fijo.
-        const exceso = bytes / limiteBytes;
-        indice += exceso > 1.8 ? 2 : 1;
-      } else {
-        indice++;
-      }
     } catch (error) {
       ultimoError = error?.message || String(error);
-      indice++;
     } finally {
       try { fs.rmSync(temporal, { force: true }); } catch {}
     }
   }
 
-  throw new Error(`No se pudo ajustar el sticker al presupuesto disponible tras ${intentos} intento(s); último tamaño: ${bytes} bytes; último error: ${ultimoError || 'sin resultado'}.`);
+  throw new Error(`No se pudo ajustar el sticker al límite en dos conversiones como máximo; último tamaño: ${bytes} bytes; último error: ${ultimoError || 'sin resultado'}.`);
 }
 function leerVarint(buffer, state) {
   let value = 0n;
