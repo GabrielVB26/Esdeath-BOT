@@ -45,6 +45,7 @@ assert(sound.includes('const objetivoBytes = Math.floor(limiteBytes * 0.94)') &&
 assert(video.includes('if (pesoOriginal <= 1024 * 1024)') && video.includes('principal = { fps: 15, resolucion: 512, calidad: 82 }'), '.s debe probar primero la conversión estándar rápida en vídeos de hasta 1 MB');
 assert(video.includes('const objetivoBytes = Math.floor(limiteBytes * 0.94)'), '.s debe aprovechar el presupuesto útil y buscar un resultado cercano al límite');
 assert(sound.includes('const maxIntentos = 5') && video.includes('const maxIntentos = 5'), 'Ambos comandos deben adaptar calidad y peso con un máximo de cinco conversiones');
+assert(sound.includes('`${output}.${intento}.best.tmp.webp`') && video.includes('`${output}.${intento}.best.tmp.webp`'), 'Cada mejor candidato debe usar una ruta temporal única para evitar borrar el archivo recién copiado');
 assert(sound.includes('const distancia = Math.abs(objetivoBytes - ultimoBytes)') && video.includes('const distancia = Math.abs(objetivoBytes - ultimoBytes)'), 'Ambos comandos deben conservar el mejor resultado válido cercano al objetivo');
 assert(video.includes('const objetivoBytes = Math.floor(limiteBytes * 0.94)') && video.includes('const maxIntentos = 5'), '.s debe ajustar calidad y tamaño hacia el objetivo sin superar el límite');
 assert(sound.includes("json['sound-sha256'] = soundSha256"), 'El WebP debe llevar el hash SHA-256 del audio actual.');
