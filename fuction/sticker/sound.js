@@ -490,6 +490,8 @@ async function crearStickerConSonido(sock, chatJid, videoMessage, { quoted, seco
       duracion = await obtenerDuracionVideo(input, 0);
       if (!Number.isFinite(duracion) || duracion <= 0) throw new Error('No se pudo determinar la duración real del vídeo.');
       if (duracion > MAX_VALIDATION_SECONDS) throw new Error('El vídeo con sonido debe durar 30 segundos o menos.');
+      // Se admite una pequeña tolerancia de metadatos; la conversión nunca supera 30 s.
+      duracion = Math.min(MAX_SECONDS, duracion);
 
       const filtroAudio = `aresample=48000:first_pts=0,apad=whole_dur=${duracion}`;
       await ejecutarFFmpeg([
