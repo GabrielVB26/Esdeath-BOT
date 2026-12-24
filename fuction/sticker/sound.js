@@ -95,7 +95,7 @@ function ejecutarFFmpeg(args, { bin = 'ffmpeg', timeoutMs = 90000 } = {}) {
   return new Promise((resolve, reject) => {
     const child = registrarProceso(spawn(bin, [
       '-hide_banner', '-loglevel', 'error', '-nostdin', '-y',
-      '-threads', '1', '-filter_threads', '1', '-filter_complex_threads', '1', ...args
+      '-threads', '2', '-filter_threads', '2', '-filter_complex_threads', '2', ...args
     ], { stdio: ['ignore', 'ignore', 'pipe'] }));
     let stderr = '', spawnError = null, timedOut = false, killTimer = null;
     const timer = setTimeout(() => {
