@@ -32,7 +32,7 @@ assert(sound.includes("'-af', 'asetpts=PTS-STARTPTS,aresample=48000'"), 'El audi
 assert(!sound.includes('apad=whole_dur='), 'El creador no debe rellenar con silencio para ocultar audio incompleto');
 assert(!sound.includes('Math.abs(duracionAudioOrigen - duracion) > 0.15'), 'Los vídeos cortos no deben rechazarse por pequeñas diferencias entre contenedor y paquetes de audio');
 assert(sound.includes('meta.audioMode !== 3'), 'La caché anterior debe invalidarse para regenerar los stickers con la sincronización corregida');
-assert(!audio.includes('seconds: 30') && !s2.includes('30 segundos') && !s2.includes('seconds: 30'), 'Los comandos de sticker sonoro no deben conservar el límite anterior');
+assert(!audio.includes('seconds: 30') && s2.includes('30 segundos') && !s2.includes('32 segundos') && !s2.includes('seconds: 30'), 'S2 debe anunciar el límite visible de 30 segundos y mantener el margen interno oculto');
 assert(sound.includes('const MAX_SOUND_BYTES = 1024 * 1024'), 'El límite de sonido debe ser 1 MB');
 assert(sound.includes('stickerStat.size + audioStat.size > MAX_SOUND_BYTES'), 'El límite debe comprobar el tamaño final combinado');
 assert(queue.includes('encolarTrabajoPersistentePorPeso') && queue.includes('trabajosS2Rapidos') && queue.includes('trabajosS2Pesados'), 'S2 debe tener dos colas persistentes e independientes');
