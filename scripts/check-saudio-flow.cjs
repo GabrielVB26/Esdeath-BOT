@@ -22,10 +22,13 @@ assert(audio.includes('seconds: 32'), 'El comando .audio debe pasar el límite d
 assert(sound.includes('function obtenerDuracionWebP('), 'El procesador debe medir la duración real de la animación WebP');
 assert(sound.includes('async function comprobarSincronizacionSticker('), 'El procesador debe verificar que las duraciones finales coincidan');
 assert(sound.includes('Math.abs(duracionSticker - duracionAudio) > 0.05'), 'La comprobación debe rechazar desfases mayores a 50 ms');
-assert(sound.includes('aresample=48000:first_pts=0,apad=whole_dur='), 'El audio de .s2 debe conservar su posición temporal original respecto al vídeo');
+assert(sound.includes('async function obtenerDuracionPistaAudio(') && sound.includes("'-show_packets'"), 'El procesador debe medir la duración real de la pista de audio mediante sus paquetes');
 assert(sound.includes('duracion = obtenerDuracionWebP(webp)'), 'El audio añadido debe ajustarse a la duración de la animación seleccionada');
 assert(sound.includes('const duracionSticker = obtenerDuracionWebP(webp)'), 'El audio de .s2 debe ajustarse a la duración real de los fotogramas WebP');
-assert(sound.includes('asetpts=PTS-STARTPTS,aresample=48000,apad=whole_dur='), 'El audio debe comenzar desde cero y completar el intervalo de la animación');
+assert(sound.includes("'-af', 'asetpts=PTS-STARTPTS,aresample=48000'"), 'El audio debe extraerse desde el inicio sin modificar su duración');
+assert(!sound.includes('apad=whole_dur='), 'El creador no debe rellenar con silencio para ocultar audio incompleto');
+assert(sound.includes('Math.abs(duracionAudioOrigen - duracion) > 0.15'), 'El creador debe detectar si la pista original termina antes que el vídeo');
+assert(sound.includes('meta.audioMode !== 2'), 'La caché antigua con audio rellenado debe invalidarse');
 assert(!audio.includes('seconds: 30') && !s2.includes('30 segundos') && !s2.includes('seconds: 30'), 'Los comandos de sticker sonoro no deben conservar el límite anterior');
 assert(sound.includes('const MAX_SOUND_BYTES = 1024 * 1024'), 'El límite de sonido debe ser 1 MB');
 assert(sound.includes('stickerStat.size + audioStat.size > MAX_SOUND_BYTES'), 'El límite debe comprobar el tamaño final combinado');
