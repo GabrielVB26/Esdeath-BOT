@@ -334,7 +334,8 @@ async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes =
   // Primera conversión: conservar la tasa de fotogramas y la calidad alta.
   // Solo se adapta si el WebP real supera el presupuesto disponible.
   const principal = { fps: fpsOriginal, resolucion: 512, calidad: 82 };
-  const maxIntentos = pesoOriginal > 1024 * 1024 ? 14 : 10;
+  // Límite fijo para evitar que un trabajo monopolice la cola durante minutos.
+  const maxIntentos = 7;
   const perfilesVistos = new Set();
   let perfil = { ...principal };
   let mejor = null;
@@ -356,7 +357,7 @@ async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes =
         '-loop', '0', '-c:v', 'libwebp', '-lossless', '0',
         '-q:v', String(perfil.calidad), '-compression_level', '2',
         '-threads', '2', temporal
-      ], 25000);
+      ], 18000);
       ultimoBytes = fs.statSync(temporal).size;
       generado = ultimoBytes >= 1024;
       if (!generado) throw new Error(`WebP inválido o demasiado pequeño: ${ultimoBytes} bytes`);
@@ -371,24 +372,25 @@ async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes =
       } else {
         // Si excede el presupuesto, reducir según el exceso observado en el
         // WebP real; nunca según el peso original del vídeo.
-        const factor = Math.max(0.62, Math.min(0.94, Math.sqrt(objetivoBytes / ultimoBytes) * 0.98));
-        const siguiente = perfil.resolucion > 160
+        const factor = Math.max(0.55, Math.min(0.85, Math.sqrt(objetivoBytes / ultimoBytes) * 0.98));
+        const siguiente = perfil.resolucion > 96
           ? {
-              // Primero se reduce la resolución; se conservan FPS y calidad.
+              // Ajuste proporcional real: evita bajar solo 2 píxeles por intento.
+              // Se conservan FPS y calidad mientras se reduce primero la resolución.
               fps: perfil.fps,
-              resolucion: Math.max(96, Math.min(perfil.resolucion - 2, Math.floor(perfil.resolucion * factor / 2) * 2)),
+              resolucion: Math.max(96, Math.floor((perfil.resolucion * factor) / 2) * 2),
               calidad: perfil.calidad
             }
-          : perfil.calidad > 12
+          : perfil.calidad > 8
             ? {
-                // Después se reduce la calidad visual, manteniendo la fluidez.
+                // Con la resolución mínima, reducir calidad antes de tocar los FPS.
                 fps: perfil.fps,
                 resolucion: perfil.resolucion,
-                calidad: Math.max(8, perfil.calidad - Math.max(2, Math.ceil((1 - factor) * 45)))
+                calidad: Math.max(8, perfil.calidad - Math.max(3, Math.ceil((1 - factor) * 40)))
               }
             : {
-                // Los FPS solo bajan como último recurso.
-                fps: Math.max(1, perfil.fps - 1),
+                // Solo al agotar resolución y calidad se reduce la tasa de fotogramas.
+                fps: Math.max(1, perfil.fps - Math.max(1, Math.ceil((1 - factor) * 3))),
                 resolucion: perfil.resolucion,
                 calidad: perfil.calidad
               };
