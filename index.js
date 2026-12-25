@@ -3580,8 +3580,12 @@ case 's2': {
 
   } catch (error) {
     console.error('[S2] Error:', error?.stack || error);
-    const detalle = String(error?.message || error || 'Error desconocido').slice(0, 220);
-    await enviar(`⚠️ *NO SE PUDO CREAR EL STICKER CON SONIDO*\n\n${detalle}\n\nComprueba que el vídeo tenga audio y vuelve a intentarlo.`);
+    const detalle = String(error?.message || error || 'Error desconocido');
+    if (/matches no streams|does not contain any stream|stream map .*matches no streams/i.test(detalle)) {
+      await enviar('⚠️ *EL VÍDEO NO TIENE SONIDO*\n\nResponde a un vídeo con audio para poder crear el sticker.');
+    } else {
+      await enviar(`⚠️ *NO SE PUDO CREAR EL STICKER CON SONIDO*\n\n${detalle.slice(0, 220)}\n\nComprueba que el vídeo tenga audio y vuelve a intentarlo.`);
+    }
   }
 }
 break;
