@@ -296,62 +296,41 @@ function obtenerDuracionVideo(input, fallback = 0) {
   });
 }
 
-function obtenerFPSVideo(input, fallback = 15) {
-  return new Promise(resolve => {
-    const child = registrarProceso(spawn('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=avg_frame_rate,r_frame_rate', '-of', 'json', input], { stdio: ['ignore', 'pipe', 'ignore'] }));
-    let salida = '', spawnError = false, timedOut = false, killTimer;
-    const timer = setTimeout(() => {
-      timedOut = true; try { child.kill('SIGTERM'); } catch {}
-      killTimer = setTimeout(() => { if (child.exitCode === null && child.signalCode === null) { try { child.kill('SIGKILL'); } catch {} } }, 800);
-      killTimer.unref?.();
-    }, 4000);
-    child.stdout.on('data', chunk => { if (salida.length < 4096) salida += chunk.toString(); });
-    child.on('error', () => { spawnError = true; });
-    child.on('close', code => {
-      clearTimeout(timer); if (killTimer) clearTimeout(killTimer);
-      let fps = fallback;
-      try {
-        const stream = JSON.parse(salida)?.streams?.[0] || {};
-        for (const rate of [stream.avg_frame_rate, stream.r_frame_rate]) {
-          const [num, den] = String(rate || '').split('/').map(Number);
-          const candidate = num / den;
-          if (Number.isFinite(candidate) && candidate > 0) { fps = candidate; break; }
-        }
-      } catch {}
-      resolve(!timedOut && !spawnError && code === 0 ? Math.max(1, Math.min(60, Math.round(fps))) : fallback);
-    });
-  });
-}
-
 async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes = 1024 * 1024, modoSonido = false, opciones = {}) {
-  // El presupuesto ya descuenta el audio en .s2. Se reserva un margen pequeño
-  // para EXIF y el hash de sonido que se agregan después de la conversión.
-  const margenBytes = Math.max(16 * 1024, Math.min(32 * 1024, Math.floor(maxBytes * 0.04)));
-  const objetivoBytes = Math.floor((maxBytes - margenBytes) * 0.97);
-  if (objetivoBytes < 1024) {
-    throw new Error('No hay espacio suficiente para generar el WebP dentro del límite disponible.');
-  }
+  // Se reserva margen para EXIF y diferencias del contenedor. En .s2, maxBytes
+  // ya llega descontando el audio Opus, por lo que el límite sigue siendo combinado.
+  const limiteBytes = Math.max(24 * 1024, maxBytes - 24 * 1024);
+  const objetivoBytes = Math.floor(limiteBytes * 0.94);
+  const segundos = Math.max(1, Number(duracion) || 32);
+  let principal;
+  const pesoOriginal = Number(opciones.pesoOriginal) || fs.statSync(input).size;
 
-  const segundos = Math.max(1, Math.min(32, Number(duracion) || 30));
-  let pesoOriginal = Number(opciones?.pesoOriginal);
-  if (!Number.isFinite(pesoOriginal) || pesoOriginal <= 0) {
-    try { pesoOriginal = fs.statSync(input).size; } catch { pesoOriginal = 0; }
-  }
-  const videoPesado = pesoOriginal > 1024 * 1024;
-  const fpsOriginal = await obtenerFPSVideo(input, 15);
+  if (modoSonido) {
+    // El tamaño del MP4 no determina el tamaño del WebP. El perfil inicial se
+    // elige por duración y presupuesto real; el ajuste posterior usa bytes WebP.
+    const presupuesto = limiteBytes / (1024 * 1024);
+    if (presupuesto >= 0.82) {
+      if (segundos <= 6) principal = { fps: 15, resolucion: 512, calidad: 82 };
+      else if (segundos <= 12) principal = { fps: 12, resolucion: 480, calidad: 76 };
+      else if (segundos <= 20) principal = { fps: 10, resolucion: 448, calidad: 68 };
+      else principal = { fps: 8, resolucion: 384, calidad: 60 };
+    } else if (presupuesto >= 0.65) principal = { fps: 8, resolucion: 384, calidad: 58 };
+    else if (presupuesto >= 0.48) principal = { fps: 6, resolucion: 320, calidad: 48 };
+    else if (presupuesto >= 0.32) principal = { fps: 5, resolucion: 256, calidad: 38 };
+    else principal = { fps: 4, resolucion: 192, calidad: 28 };
+  } else if (pesoOriginal <= 1024 * 1024) {
+    // Perfil estándar rápido para orígenes livianos; solo se reduce si excede el límite.
+    principal = { fps: 15, resolucion: 512, calidad: 82 };
+  } else if (segundos <= 6) principal = { fps: 15, resolucion: 512, calidad: 82 };
+  else if (segundos <= 12) principal = { fps: 12, resolucion: 480, calidad: 76 };
+  else if (segundos <= 20) principal = { fps: 10, resolucion: 448, calidad: 68 };
+  else principal = { fps: 8, resolucion: 384, calidad: 60 };
 
-  // Livianos: una conversión estándar primero. Pesados: iniciar con un perfil
-  // moderado para evitar gastar tiempo en una salida que casi seguro excederá
-  // el presupuesto. En ambos casos, la adaptación se basa en el tamaño real.
-  let perfil = {
-    fps: Math.min(fpsOriginal, videoPesado ? 20 : 30),
-    resolucion: videoPesado ? 448 : 512,
-    calidad: videoPesado ? 78 : 82
-  };
-
-  const maxIntentos = 3;
-  const timeoutMs = Math.min(14000, Math.max(8000, 5000 + Math.round(segundos * 300)));
+  const esVideoPesado = pesoOriginal > 1024 * 1024;
+  const maxIntentos = esVideoPesado ? 9 : 5;
   const perfilesVistos = new Set();
+  let perfil = { ...principal };
+  let mejor = null;
   let ultimoError = '';
   let ultimoBytes = 0;
 
@@ -366,77 +345,63 @@ async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes =
       fs.rmSync(temporal, { force: true });
       await ejecutar([
         '-i', input, '-t', String(segundos), '-an',
-        '-vf', `setpts=PTS-STARTPTS,fps=${perfil.fps},scale=${perfil.resolucion}:${perfil.resolucion}:flags=bicubic,format=yuv420p`,
+        '-vf', `setpts=PTS-STARTPTS,fps=${perfil.fps},scale=${perfil.resolucion}:${perfil.resolucion}:flags=fast_bilinear,format=yuv420p`,
         '-loop', '0', '-c:v', 'libwebp', '-lossless', '0',
         '-q:v', String(perfil.calidad), '-compression_level', '2',
         '-threads', '2', temporal
-      ], timeoutMs);
-
+      ], 25000);
       ultimoBytes = fs.statSync(temporal).size;
       generado = ultimoBytes >= 1024;
       if (!generado) throw new Error(`WebP inválido o demasiado pequeño: ${ultimoBytes} bytes`);
 
-      if (ultimoBytes <= objetivoBytes) {
-        fs.renameSync(temporal, output);
-        return {
-          bytes: ultimoBytes,
-          perfil: { ...perfil },
-          intentos: perfilesVistos.size,
-          analisisCorrecto: true,
-          objetivoBytes
+      if (ultimoBytes <= limiteBytes) {
+        const copia = `${output}.${intento}.best.tmp.webp`;
+        // Si ya cumple el presupuesto, conservarlo y terminar sin reconversiones.
+        fs.copyFileSync(temporal, copia);
+        if (mejor?.path) fs.rmSync(mejor.path, { force: true });
+        mejor = { path: copia, bytes: ultimoBytes, perfil: { ...perfil } };
+        break;
+      } else {
+        // Si excede el presupuesto, reducir según el exceso observado en el
+        // WebP real; nunca según el peso original del vídeo.
+        const factor = Math.max(0.62, Math.min(0.94, Math.sqrt(objetivoBytes / ultimoBytes) * 0.98));
+        const conservarFluidez = pesoOriginal > 1024 * 1024;
+        const siguiente = conservarFluidez ? {
+          // En vídeos pesados se sacrifica primero definición, no fluidez.
+          // Los FPS solo bajan cuando resolución y calidad ya están muy reducidas.
+          fps: perfil.resolucion <= 160 && perfil.calidad <= 14
+            ? Math.max(1, perfil.fps - 1)
+            : perfil.fps,
+          resolucion: Math.max(96, Math.min(perfil.resolucion - 2, Math.floor(perfil.resolucion * factor / 2) * 2)),
+          calidad: Math.max(8, Math.min(perfil.calidad - 1, perfil.calidad - Math.max(3, Math.ceil((1 - factor) * 45))))
+        } : {
+          fps: Math.max(1, Math.min(perfil.fps - 1, Math.floor(perfil.fps * factor))),
+          resolucion: Math.max(64, Math.min(perfil.resolucion - 2, Math.floor(perfil.resolucion * factor / 2) * 2)),
+          calidad: Math.max(1, Math.min(perfil.calidad - 1, perfil.calidad - Math.max(1, Math.ceil((1 - factor) * 32))))
         };
+        if (siguiente.fps === perfil.fps && siguiente.resolucion === perfil.resolucion && siguiente.calidad === perfil.calidad) break;
+        perfil = siguiente;
       }
-
-      // Ajuste proporcional real: la raíz cúbica distribuye la reducción entre
-      // FPS y resolución. Evita los pequeños cambios que provocaban seis
-      // conversiones consecutivas sin acercarse al límite.
-      const relacion = objetivoBytes / ultimoBytes;
-      const factor = Math.max(0.52, Math.min(0.88, Math.cbrt(relacion) * 0.90));
-      const siguiente = { ...perfil };
-      const fpsMinimo = 12;
-      if (siguiente.fps > fpsMinimo) {
-        siguiente.fps = Math.max(fpsMinimo, Math.floor(siguiente.fps * factor));
-      }
-      if (siguiente.resolucion > 256) {
-        siguiente.resolucion = Math.max(
-          256,
-          Math.floor((siguiente.resolucion * factor) / 16) * 16
-        );
-      }
-      if (siguiente.fps === perfil.fps &&
-          siguiente.resolucion === perfil.resolucion) {
-        siguiente.calidad = Math.max(58, siguiente.calidad - 10);
-        if (siguiente.fps > 10) siguiente.fps = Math.max(10, siguiente.fps - 2);
-      }
-      if (siguiente.fps === perfil.fps &&
-          siguiente.resolucion === perfil.resolucion &&
-          siguiente.calidad === perfil.calidad) break;
-      perfil = siguiente;
     } catch (error) {
       ultimoError = error?.message || String(error);
-      // Un timeout indica que el perfil actual es demasiado costoso. El
-      // siguiente intento reduce carga de forma clara, no en pasos de 64px.
+      // Ante un error de codificación, no insistir en perfiles idénticos.
       if (!generado) {
-        const siguiente = { ...perfil };
-        siguiente.fps = Math.max(10, Math.floor(siguiente.fps * 0.78));
-        siguiente.resolucion = Math.max(
-          256,
-          Math.floor((siguiente.resolucion * 0.78) / 16) * 16
-        );
-        siguiente.calidad = Math.max(60, siguiente.calidad - 6);
-        if (siguiente.fps === perfil.fps &&
-            siguiente.resolucion === perfil.resolucion &&
-            siguiente.calidad === perfil.calidad) break;
-        perfil = siguiente;
+        perfil = {
+          fps: Math.max(1, Math.floor(perfil.fps * 0.85)),
+          resolucion: Math.max(64, Math.floor(perfil.resolucion * 0.85 / 2) * 2),
+          calidad: Math.max(1, perfil.calidad - 8)
+        };
       }
     } finally {
       try { fs.rmSync(temporal, { force: true }); } catch {}
     }
   }
 
-  throw new Error(
-    `No se pudo ajustar el sticker al límite tras ${perfilesVistos.size} conversiones; último tamaño válido: ${ultimoBytes} bytes; último error: ${ultimoError || 'el resultado superó el presupuesto disponible'}.`
-  );
+  if (mejor) {
+    fs.renameSync(mejor.path, output);
+    return { bytes: mejor.bytes, perfil: mejor.perfil, intentos: perfilesVistos.size, analisisCorrecto: true, objetivoBytes };
+  }
+  throw new Error(`No se pudo ajustar el sticker al límite tras ${perfilesVistos.size} conversiones; último tamaño: ${ultimoBytes} bytes; último error: ${ultimoError || 'sin resultado'}.`);
 }
 
 function leerVarint(buffer, state) {
