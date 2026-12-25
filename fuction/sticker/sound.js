@@ -81,12 +81,14 @@ async function crearStreamingSidecar(audioBytes, mediaKey, fileEncSha256, getMed
   if (hash.length !== expected.length || !timingSafeEqual(hash, expected)) {
     throw new Error('El audio cifrado no coincide con el archivo subido.');
   }
+  // Replica el cálculo de WhatsApp Web: cada bloque cubre 64 KiB más
+  // los 16 bytes anteriores, e incluye el MAC final del archivo cifrado.
+  const file = Buffer.concat([iv, encrypted, mac]);
   const parts = [];
   const chunkSize = 64 * 1024;
-  for (let offset = 0; offset < encrypted.length; offset += chunkSize) {
-    const previous = offset === 0 ? iv : encrypted.subarray(offset - 16, offset);
-    const chunk = encrypted.subarray(offset, offset + chunkSize);
-    parts.push(createHmac('sha256', macKey).update(previous).update(chunk).digest().subarray(0, 10));
+  for (let offset = 0; offset < file.length - iv.length; offset += chunkSize) {
+    const block = file.subarray(offset, offset + chunkSize + iv.length);
+    parts.push(createHmac('sha256', macKey).update(block).digest().subarray(0, 10));
   }
   return Buffer.concat(parts);
 }
