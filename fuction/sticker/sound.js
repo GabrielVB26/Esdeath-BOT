@@ -324,20 +324,15 @@ function obtenerFPSVideo(input, fallback = 15) {
 }
 
 async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes = 1024 * 1024, modoSonido = false, opciones = {}) {
-  // Se reserva margen para EXIF y diferencias del contenedor. En .s2, maxBytes
-  // ya llega descontando el audio Opus, por lo que el límite sigue siendo combinado.
+  // Reserva espacio para metadatos y, en .s2, respeta el presupuesto que ya
+  // descuenta el audio. La primera conversión conserva el vídeo al máximo.
   const limiteBytes = Math.max(24 * 1024, maxBytes - 24 * 1024);
-  const objetivoBytes = Math.floor(limiteBytes * 0.94);
-  const segundos = Math.max(1, Number(duracion) || 32);
-  const pesoOriginal = Number(opciones.pesoOriginal) || fs.statSync(input).size;
+  const objetivoBytes = Math.floor(limiteBytes * 0.95);
+  const segundos = Math.max(1, Number(duracion) || 30);
   const fpsOriginal = await obtenerFPSVideo(input, 15);
-  // Primera conversión: conservar la tasa de fotogramas y la calidad alta.
-  // Solo se adapta si el WebP real supera el presupuesto disponible.
-  const principal = { fps: fpsOriginal, resolucion: 512, calidad: 82 };
-  // Límite fijo para evitar que un trabajo monopolice la cola durante minutos.
-  const maxIntentos = 7;
+  let perfil = { fps: fpsOriginal, resolucion: 512, calidad: 82 };
+  const maxIntentos = 6;
   const perfilesVistos = new Set();
-  let perfil = { ...principal };
   let mejor = null;
   let ultimoError = '';
   let ultimoBytes = 0;
@@ -348,65 +343,61 @@ async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes =
     perfilesVistos.add(firma);
     const temporal = `${output}.${intento}.tmp.webp`;
     let generado = false;
-
     try {
       fs.rmSync(temporal, { force: true });
       await ejecutar([
         '-i', input, '-t', String(segundos), '-an',
-        '-vf', `setpts=PTS-STARTPTS,fps=${perfil.fps},scale=${perfil.resolucion}:${perfil.resolucion}:flags=fast_bilinear,format=yuv420p`,
+        '-vf', `setpts=PTS-STARTPTS,fps=${perfil.fps},scale=${perfil.resolucion}:${perfil.resolucion}:flags=bicubic,format=yuv420p`,
         '-loop', '0', '-c:v', 'libwebp', '-lossless', '0',
         '-q:v', String(perfil.calidad), '-compression_level', '2',
         '-threads', '2', temporal
-      ], 18000);
+      ], 12000);
       ultimoBytes = fs.statSync(temporal).size;
       generado = ultimoBytes >= 1024;
       if (!generado) throw new Error(`WebP inválido o demasiado pequeño: ${ultimoBytes} bytes`);
 
-      if (ultimoBytes <= limiteBytes) {
+      if (ultimoBytes <= objetivoBytes) {
         const copia = `${output}.${intento}.best.tmp.webp`;
-        // Si ya cumple el presupuesto, conservarlo y terminar sin reconversiones.
         fs.copyFileSync(temporal, copia);
         if (mejor?.path) fs.rmSync(mejor.path, { force: true });
         mejor = { path: copia, bytes: ultimoBytes, perfil: { ...perfil } };
         break;
-      } else {
-        // Si excede el presupuesto, reducir según el exceso observado en el
-        // WebP real; nunca según el peso original del vídeo.
-        const factor = Math.max(0.55, Math.min(0.85, Math.sqrt(objetivoBytes / ultimoBytes) * 0.98));
-        const siguiente = perfil.resolucion > 96
-          ? {
-              // Ajuste proporcional real: evita bajar solo 2 píxeles por intento.
-              // Se conservan FPS y calidad mientras se reduce primero la resolución.
-              fps: perfil.fps,
-              resolucion: Math.max(96, Math.floor((perfil.resolucion * factor) / 2) * 2),
-              calidad: perfil.calidad
-            }
-          : perfil.calidad > 8
-            ? {
-                // Con la resolución mínima, reducir calidad antes de tocar los FPS.
-                fps: perfil.fps,
-                resolucion: perfil.resolucion,
-                calidad: Math.max(8, perfil.calidad - Math.max(3, Math.ceil((1 - factor) * 40)))
-              }
-            : {
-                // Solo al agotar resolución y calidad se reduce la tasa de fotogramas.
-                fps: Math.max(1, perfil.fps - Math.max(1, Math.ceil((1 - factor) * 3))),
-                resolucion: perfil.resolucion,
-                calidad: perfil.calidad
-              };
-        if (siguiente.fps === perfil.fps && siguiente.resolucion === perfil.resolucion && siguiente.calidad === perfil.calidad) break;
-        perfil = siguiente;
       }
+
+      // Repartir la reducción entre FPS y resolución evita conservar una
+      // animación pesada a costa de convertirla en una imagen borrosa.
+      const relacion = objetivoBytes / ultimoBytes;
+      const factor = Math.max(0.76, Math.min(0.92, Math.sqrt(relacion) * 0.94));
+      const siguiente = { ...perfil };
+      if (siguiente.fps > 10) {
+        siguiente.fps = Math.max(10, Math.floor(siguiente.fps * factor));
+      }
+      if (siguiente.resolucion > 256) {
+        const factorResolucion = Math.max(0.80, Math.min(0.94, factor + 0.03));
+        siguiente.resolucion = Math.max(256,
+          Math.floor((siguiente.resolucion * factorResolucion) / 16) * 16);
+      } else if (siguiente.calidad > 58) {
+        siguiente.calidad = Math.max(58, siguiente.calidad - (relacion < 0.55 ? 7 : 4));
+      } else if (siguiente.fps > 8) {
+        siguiente.fps = Math.max(8, siguiente.fps - 2);
+      }
+      if (siguiente.fps === perfil.fps &&
+          siguiente.resolucion === perfil.resolucion &&
+          siguiente.calidad === perfil.calidad) break;
+      perfil = siguiente;
     } catch (error) {
       ultimoError = error?.message || String(error);
-      // Ante un error de codificación, no insistir en perfiles idénticos.
+      // Si FFmpeg falla antes de producir un archivo, hacer un único ajuste
+      // moderado y continuar; no degradar de golpe la resolución.
       if (!generado) {
-        perfil = {
-          // Los errores de codificación tampoco reducen los FPS primero.
-          fps: perfil.fps,
-          resolucion: Math.max(96, Math.floor(perfil.resolucion * 0.85 / 2) * 2),
-          calidad: Math.max(8, perfil.calidad - 4)
-        };
+        const siguiente = { ...perfil };
+        if (siguiente.resolucion > 256) siguiente.resolucion = Math.max(256, siguiente.resolucion - 64);
+        else if (siguiente.fps > 10) siguiente.fps = Math.max(10, siguiente.fps - 2);
+        else siguiente.calidad = Math.max(58, siguiente.calidad - 5);
+        if (siguiente.fps === perfil.fps &&
+            siguiente.resolucion === perfil.resolucion &&
+            siguiente.calidad === perfil.calidad) break;
+        perfil = siguiente;
       }
     } finally {
       try { fs.rmSync(temporal, { force: true }); } catch {}
