@@ -296,38 +296,45 @@ function obtenerDuracionVideo(input, fallback = 0) {
   });
 }
 
+function obtenerFPSVideo(input, fallback = 15) {
+  return new Promise(resolve => {
+    const child = registrarProceso(spawn('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=avg_frame_rate,r_frame_rate', '-of', 'json', input], { stdio: ['ignore', 'pipe', 'ignore'] }));
+    let salida = '', spawnError = false, timedOut = false, killTimer;
+    const timer = setTimeout(() => {
+      timedOut = true; try { child.kill('SIGTERM'); } catch {}
+      killTimer = setTimeout(() => { if (child.exitCode === null && child.signalCode === null) { try { child.kill('SIGKILL'); } catch {} } }, 800);
+      killTimer.unref?.();
+    }, 4000);
+    child.stdout.on('data', chunk => { if (salida.length < 4096) salida += chunk.toString(); });
+    child.on('error', () => { spawnError = true; });
+    child.on('close', code => {
+      clearTimeout(timer); if (killTimer) clearTimeout(killTimer);
+      let fps = fallback;
+      try {
+        const stream = JSON.parse(salida)?.streams?.[0] || {};
+        for (const rate of [stream.avg_frame_rate, stream.r_frame_rate]) {
+          const [num, den] = String(rate || '').split('/').map(Number);
+          const candidate = num / den;
+          if (Number.isFinite(candidate) && candidate > 0) { fps = candidate; break; }
+        }
+      } catch {}
+      resolve(!timedOut && !spawnError && code === 0 ? Math.max(1, Math.min(60, Math.round(fps))) : fallback);
+    });
+  });
+}
+
 async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes = 1024 * 1024, modoSonido = false, opciones = {}) {
   // Se reserva margen para EXIF y diferencias del contenedor. En .s2, maxBytes
   // ya llega descontando el audio Opus, por lo que el límite sigue siendo combinado.
   const limiteBytes = Math.max(24 * 1024, maxBytes - 24 * 1024);
   const objetivoBytes = Math.floor(limiteBytes * 0.94);
   const segundos = Math.max(1, Number(duracion) || 32);
-  let principal;
   const pesoOriginal = Number(opciones.pesoOriginal) || fs.statSync(input).size;
-
-  if (modoSonido) {
-    // El tamaño del MP4 no determina el tamaño del WebP. El perfil inicial se
-    // elige por duración y presupuesto real; el ajuste posterior usa bytes WebP.
-    const presupuesto = limiteBytes / (1024 * 1024);
-    if (presupuesto >= 0.82) {
-      if (segundos <= 6) principal = { fps: 15, resolucion: 512, calidad: 82 };
-      else if (segundos <= 12) principal = { fps: 12, resolucion: 480, calidad: 76 };
-      else if (segundos <= 20) principal = { fps: 10, resolucion: 448, calidad: 68 };
-      else principal = { fps: 8, resolucion: 384, calidad: 60 };
-    } else if (presupuesto >= 0.65) principal = { fps: 8, resolucion: 384, calidad: 58 };
-    else if (presupuesto >= 0.48) principal = { fps: 6, resolucion: 320, calidad: 48 };
-    else if (presupuesto >= 0.32) principal = { fps: 5, resolucion: 256, calidad: 38 };
-    else principal = { fps: 4, resolucion: 192, calidad: 28 };
-  } else if (pesoOriginal <= 1024 * 1024) {
-    // Perfil estándar rápido para orígenes livianos; solo se reduce si excede el límite.
-    principal = { fps: 15, resolucion: 512, calidad: 82 };
-  } else if (segundos <= 6) principal = { fps: 15, resolucion: 512, calidad: 82 };
-  else if (segundos <= 12) principal = { fps: 12, resolucion: 480, calidad: 76 };
-  else if (segundos <= 20) principal = { fps: 10, resolucion: 448, calidad: 68 };
-  else principal = { fps: 8, resolucion: 384, calidad: 60 };
-
-  const esVideoPesado = pesoOriginal > 1024 * 1024;
-  const maxIntentos = esVideoPesado ? 9 : 5;
+  const fpsOriginal = await obtenerFPSVideo(input, 15);
+  // Primera conversión: conservar la tasa de fotogramas y la calidad alta.
+  // Solo se adapta si el WebP real supera el presupuesto disponible.
+  const principal = { fps: fpsOriginal, resolucion: 512, calidad: 82 };
+  const maxIntentos = pesoOriginal > 1024 * 1024 ? 14 : 10;
   const perfilesVistos = new Set();
   let perfil = { ...principal };
   let mejor = null;
@@ -365,20 +372,26 @@ async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes =
         // Si excede el presupuesto, reducir según el exceso observado en el
         // WebP real; nunca según el peso original del vídeo.
         const factor = Math.max(0.62, Math.min(0.94, Math.sqrt(objetivoBytes / ultimoBytes) * 0.98));
-        const conservarFluidez = pesoOriginal > 1024 * 1024;
-        const siguiente = conservarFluidez ? {
-          // En vídeos pesados se sacrifica primero definición, no fluidez.
-          // Los FPS solo bajan cuando resolución y calidad ya están muy reducidas.
-          fps: perfil.resolucion <= 160 && perfil.calidad <= 14
-            ? Math.max(1, perfil.fps - 1)
-            : perfil.fps,
-          resolucion: Math.max(96, Math.min(perfil.resolucion - 2, Math.floor(perfil.resolucion * factor / 2) * 2)),
-          calidad: Math.max(8, Math.min(perfil.calidad - 1, perfil.calidad - Math.max(3, Math.ceil((1 - factor) * 45))))
-        } : {
-          fps: Math.max(1, Math.min(perfil.fps - 1, Math.floor(perfil.fps * factor))),
-          resolucion: Math.max(64, Math.min(perfil.resolucion - 2, Math.floor(perfil.resolucion * factor / 2) * 2)),
-          calidad: Math.max(1, Math.min(perfil.calidad - 1, perfil.calidad - Math.max(1, Math.ceil((1 - factor) * 32))))
-        };
+        const siguiente = perfil.resolucion > 160
+          ? {
+              // Primero se reduce la resolución; se conservan FPS y calidad.
+              fps: perfil.fps,
+              resolucion: Math.max(96, Math.min(perfil.resolucion - 2, Math.floor(perfil.resolucion * factor / 2) * 2)),
+              calidad: perfil.calidad
+            }
+          : perfil.calidad > 12
+            ? {
+                // Después se reduce la calidad visual, manteniendo la fluidez.
+                fps: perfil.fps,
+                resolucion: perfil.resolucion,
+                calidad: Math.max(8, perfil.calidad - Math.max(2, Math.ceil((1 - factor) * 45)))
+              }
+            : {
+                // Los FPS solo bajan como último recurso.
+                fps: Math.max(1, perfil.fps - 1),
+                resolucion: perfil.resolucion,
+                calidad: perfil.calidad
+              };
         if (siguiente.fps === perfil.fps && siguiente.resolucion === perfil.resolucion && siguiente.calidad === perfil.calidad) break;
         perfil = siguiente;
       }
@@ -387,9 +400,10 @@ async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes =
       // Ante un error de codificación, no insistir en perfiles idénticos.
       if (!generado) {
         perfil = {
-          fps: Math.max(1, Math.floor(perfil.fps * 0.85)),
-          resolucion: Math.max(64, Math.floor(perfil.resolucion * 0.85 / 2) * 2),
-          calidad: Math.max(1, perfil.calidad - 8)
+          // Los errores de codificación tampoco reducen los FPS primero.
+          fps: perfil.fps,
+          resolucion: Math.max(96, Math.floor(perfil.resolucion * 0.85 / 2) * 2),
+          calidad: Math.max(8, perfil.calidad - 4)
         };
       }
     } finally {
