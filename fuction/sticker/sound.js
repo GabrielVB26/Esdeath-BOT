@@ -587,18 +587,18 @@ async function crearStickerConSonido(sock, chatJid, videoMessage, { quoted, seco
       if (duracion > MAX_VALIDATION_SECONDS) throw new Error('El vídeo con sonido debe durar 30 segundos o menos.');
       // Se conserva la duración real completa dentro del margen de validación.
 
-      // Extraer la pista como .tomp3: seleccionar explícitamente el primer
-      // stream de audio y descartar vídeo/subtítulos/datos. No inspeccionar
-      // todos los paquetes de origen, ya que algunos MP4 tienen timestamps
-      // irregulares aunque FFmpeg pueda decodificar su audio correctamente.
-      // La duración y validez se comprueban sobre el Opus ya generado.
+      const duracionAudioOrigen = await obtenerDuracionPistaAudio(input);
+      if (duracionAudioOrigen > MAX_VALIDATION_SECONDS) throw new Error('La pista de audio del vídeo debe durar 30 segundos o menos.');
+      // No rechazar vídeos cortos por diferencias entre la duración del
+      // contenedor y el último paquete de audio. Se conserva el Opus completo
+      // y se alinea la animación con la pista codificada más adelante.
       await ejecutarFFmpeg([
-        '-i', input, '-map', '0:a:0', '-vn', '-sn', '-dn',
+        '-i', input, '-map', '0:a:0', '-vn',
         '-af', 'asetpts=PTS-STARTPTS,aresample=48000',
         '-ac', '1', '-ar', '48000',
         '-c:a', 'libopus', '-application', 'voip', '-b:a', '32k',
         '-vbr', 'on', '-frame_duration', '20', '-map_metadata', '-1', '-f', 'ogg', ogg
-      ], { timeoutMs: 30000 });
+      ], { timeoutMs: 7000 });
 
       const audioStat = fs.statSync(ogg);
       const duracionAudioCodificada = await obtenerDuracionPistaAudio(ogg);
