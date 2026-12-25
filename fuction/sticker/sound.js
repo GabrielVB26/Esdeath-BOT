@@ -324,7 +324,8 @@ async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes =
   else if (segundos <= 20) principal = { fps: 10, resolucion: 448, calidad: 68 };
   else principal = { fps: 8, resolucion: 384, calidad: 60 };
 
-  const maxIntentos = 5;
+  const esVideoPesado = pesoOriginal > 1024 * 1024;
+  const maxIntentos = esVideoPesado ? 9 : 5;
   const perfilesVistos = new Set();
   let perfil = { ...principal };
   let mejor = null;
@@ -362,7 +363,16 @@ async function crearWebPAdaptativo(input, output, duracion, ejecutar, maxBytes =
         // Si excede el presupuesto, reducir según el exceso observado en el
         // WebP real; nunca según el peso original del vídeo.
         const factor = Math.max(0.62, Math.min(0.94, Math.sqrt(objetivoBytes / ultimoBytes) * 0.98));
-        const siguiente = {
+        const conservarFluidez = pesoOriginal > 1024 * 1024;
+        const siguiente = conservarFluidez ? {
+          // En vídeos pesados se sacrifica primero definición, no fluidez.
+          // Los FPS solo bajan cuando resolución y calidad ya están muy reducidas.
+          fps: perfil.resolucion <= 160 && perfil.calidad <= 14
+            ? Math.max(1, perfil.fps - 1)
+            : perfil.fps,
+          resolucion: Math.max(96, Math.min(perfil.resolucion - 2, Math.floor(perfil.resolucion * factor / 2) * 2)),
+          calidad: Math.max(8, Math.min(perfil.calidad - 1, perfil.calidad - Math.max(3, Math.ceil((1 - factor) * 45))))
+        } : {
           fps: Math.max(1, Math.min(perfil.fps - 1, Math.floor(perfil.fps * factor))),
           resolucion: Math.max(64, Math.min(perfil.resolucion - 2, Math.floor(perfil.resolucion * factor / 2) * 2)),
           calidad: Math.max(1, Math.min(perfil.calidad - 1, perfil.calidad - Math.max(1, Math.ceil((1 - factor) * 32))))
