@@ -63,6 +63,7 @@ async function ejecutarCola() {
         // La barrera garantiza que el aviso de cola se haya intentado enviar antes del procesamiento.
         if (trabajo.esperarAviso) await trabajo.avisoListo;
         const resultado = await trabajo.tarea();
+        trabajo.completado = true;
         trabajo.resolve?.(resultado);
       } catch (error) {
         if (!trabajo.suspenderParaActualizacion) {
@@ -70,7 +71,7 @@ async function ejecutarCola() {
           console.error('[STICKER-QUEUE] Trabajo fallido:', error?.message || error);
         }
       } finally {
-        if (trabajo.suspenderParaActualizacion && trabajo.descriptor) {
+        if (trabajo.suspenderParaActualizacion && trabajo.descriptor && !trabajo.completado) {
           // El trabajo interrumpido vuelve a la cola persistente; se reintentará
           // desde su descriptor después de que el bot se reinicie.
           const handler = recuperadores.get(trabajo.descriptor.type);
