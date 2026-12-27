@@ -2322,7 +2322,7 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
         chat: from,
         createdAt: new Date().toISOString(),
         expiresAt: Date.now() + 24 * 60 * 60 * 1000,
-        text: '❄️ *¡Actualización completada!*\n\n⚔️ Esdeath-BOT está actualizada.'
+        text: '❄️ *ACTUALIZACIÓN COMPLETA*\n\n⚔️ Esdeath-BOT lista.'
       }), 'utf8');
       // Confirmar la instalación y dejar tiempo para leer el resultado.
       await editarMensajeCarga('📥 *¡Actualización instalada correctamente!*');
