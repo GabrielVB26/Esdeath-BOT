@@ -3385,7 +3385,7 @@ case 'toimg': {
     const stickerCitado = info.message.extendedTextMessage.contextInfo.quotedMessage.stickerMessage;
     const trabajoImagen = colaMultimedia.encolarProcesamientoSticker(async () => {
       const buff = await getFileBuffer(stickerCitado, 'sticker', 5 * 1024 * 1024);
-      await sock.sendMessage(from, { image: buff, caption: '🖼️ *Imagen convertida*' }, { quoted: info });
+      await sock.sendMessage(from, { image: buff, caption: '❄️ *Imagen convertida*' }, { quoted: info });
     }, { esperarAviso: true });
     try { await enviarAvisoCola(trabajoImagen, posicion => `❄️ *Convirtiendo sticker a imagen...*${posicion > 1 ? `\n(Puesto ${formatoNumeroVE(posicion, 0)})` : ''}`); }
     catch (error) { console.error('[COLA] No se pudo enviar el aviso de .toimg:', error?.message || error); }
