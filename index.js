@@ -2590,17 +2590,17 @@ case 'noticias': {
       'https://news.google.com/rss?hl=es-419&gl=US&ceid=US:es-419'
     ];
     const decodificar = texto => {
-      let limpio = String(texto || '').replace(/<!\\[CDATA\\[|\\]\\]>/g, '');
+      let limpio = String(texto || '').replace(/<!\[CDATA\[|\]\]>/g, '');
       for (let i = 0; i < 3; i++) {
         limpio = limpio
           .replace(/&nbsp;|&#160;|&#x0*a0;/gi, '  ')
           .replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'")
           .replace(/&lt;/gi, '<').replace(/&gt;/gi, '>')
-          .replace(/&#(\\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
-          .replace(/&#x([\\da-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+          .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+          .replace(/&#x([\da-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
           .replace(/&amp;/gi, '&');
       }
-      return limpio.replace(/<[^>]*>/g, ' ').replace(/[\\t\\r\\n]+/g, ' ').trim();
+      return limpio.replace(/<[^>]*>/g, ' ').replace(/[\t\r\n]+/g, ' ').trim();
     };
     const normalizarTexto = texto => String(texto || '').toLocaleLowerCase('es')
       .normalize('NFD').replace(/\p{Diacritic}/gu, '')
@@ -2617,12 +2617,12 @@ case 'noticias': {
     const limpiarResumen = (resumenOriginal, tituloOriginal, fuenteOriginal) => {
       // Google Noticias puede concatenar varios resultados dentro de una descripción.
       // Los dobles espacios de &nbsp;&nbsp; separan esos fragmentos.
-      const partes = String(resumenOriginal || '').split(/\\s{2,}/).map(x => x.trim()).filter(Boolean);
+      const partes = String(resumenOriginal || '').split(/\s{2,}/).map(x => x.trim()).filter(Boolean);
       let resumen = partes[0] || '';
       resumen = quitarPrefijo(resumen, tituloOriginal);
       resumen = quitarPrefijo(resumen, fuenteOriginal);
-      resumen = resumen.replace(/\\s+/g, ' ').trim();
-      resumen = resumen.replace(/ver más títulos y perspectivas en google noticias\\.?$/i, '').trim();
+      resumen = resumen.replace(/\s+/g, ' ').trim();
+      resumen = resumen.replace(/ver más títulos y perspectivas en google noticias\.?$/i, '').trim();
       const normalizado = normalizarTexto(resumen);
       if (!resumen || normalizado === normalizarTexto(tituloOriginal) ||
           normalizado === normalizarTexto(fuenteOriginal) ||
@@ -2841,6 +2841,11 @@ case 'del': {
   if (!isBotGroupAdmins && !mensajePropioDelBot) return enviar(respuesta.botadmin);
   try {
     await sock.sendMessage(from, { delete: { remoteJid: from, fromMe: mensajePropioDelBot, id: ctx.stanzaId, participant: mensajePropioDelBot ? undefined : (ctx.participant || ctx.participantAlt || undefined) } });
+    try {
+      await sock.sendMessage(from, { react: { text: '🗑️✅', key: info.key } });
+    } catch (reactionError) {
+      console.log('[DEL] No se pudo reaccionar al comando:', reactionError?.message || reactionError);
+    }
     return;
   } catch (e) {
     return enviar('❌ No pude eliminar ese mensaje.');
