@@ -1140,7 +1140,9 @@ sock.ev.on('group-participants.update', async (anu) => {
         const lineaMiembros = miembrosFormato
           ? `\n\n❄️ ¡Ahora somos *${miembrosFormato} integrantes*! 💙`
           : `\n\n❄️ ¡Gracias por formar parte del grupo! 💙`;
-        const bienvenida = `❄️ *¡BIENVENIDO/A AL GRUPO!*\n\n👤 ¡Hola, @${String(num).split('@')[0]}!\n\n💙 Nos alegra tenerte aquí.\n\n*${fraseNormas}*${lineaMiembros}`;
+        const tituloBienvenida = '❄️ *¡BIENVENIDO/A AL GRUPO!*';
+        const bienvenida = `👤 ¡Hola, @${String(num).split('@')[0]}!\n\n💙 Nos alegra tenerte aquí.\n\n*${fraseNormas}*${lineaMiembros}`;
+        await sock.sendMessage(anu.id, { text: tituloBienvenida });
         await sock.sendMessage(anu.id, { text: bienvenida, mentions: [num] });
       }
 
