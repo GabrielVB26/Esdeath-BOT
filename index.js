@@ -2679,18 +2679,18 @@ case 'noticias': {
       const resumen = String(x.summary || '').trim();
       const fuentes = [...x.fuentes].slice(0, 2).join(' · ');
       return [
-        \`*\${String(i + 1).padStart(2, '0')} · \${titulo}*\`,
-        resumen ? \`📝 \${resumen}\` : '',
-        \`_🗞️ \${fuentes}_\`
+        `*${String(i + 1).padStart(2, '0')} · ${titulo}*`,
+        resumen ? `📝 ${resumen}` : '',
+        `_🗞️ ${fuentes}_`
       ].filter(Boolean).join('\n');
     });
-    const mensaje = \`📰 *ESDEATH-BOT | NOTICIAS*
+    const mensaje = `📰 *ESDEATH-BOT | NOTICIAS*
 🇻🇪 *Venezuela y el mundo*
-📅 \${fechaEdicion.charAt(0).toLocaleUpperCase('es') + fechaEdicion.slice(1)}
+📅 ${fechaEdicion.charAt(0).toLocaleUpperCase('es') + fechaEdicion.slice(1)}
 
-\${bloques.join('\n\n')}
+${bloques.join('\n\n')}
 
-❄️ _Edición diaria · Máximo 5 noticias_\`;
+❄️ _Edición diaria · Máximo 5 noticias_`;
     await enviar(mensaje);
     estadoNoticias.groups ||= {};
     estadoNoticias.groups[from] = diaCaracas;
