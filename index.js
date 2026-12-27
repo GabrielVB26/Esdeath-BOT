@@ -3382,9 +3382,10 @@ case 'toimg': {
     const trabajoImagen = colaMultimedia.encolarProcesamientoSticker(async () => {
       const buff = await getFileBuffer(stickerCitado, 'sticker', 5 * 1024 * 1024);
       await sock.sendMessage(from, { image: buff, caption: '❄️ *CONVERSIÓN COMPLETADA*' }, { quoted: info });
-    });
+    }, { esperarAviso: true });
     const posicion = trabajoImagen.position || 1;
-    await enviar(`❄️ *Convirtiendo sticker a imagen...${posicion > 1 ? ` (Puesto ${formatoNumeroVE(posicion, 0)})` : ''}*`);
+    try { await enviar(`❄️ *Convirtiendo sticker a imagen...${posicion > 1 ? ` (Puesto ${formatoNumeroVE(posicion, 0)})` : ''}*`); }
+    finally { trabajoImagen.iniciar(); }
     await trabajoImagen;
   } catch {
     return enviar('⚠️ No pude convertir ese sticker. Asegúrate de que sea un sticker estático.');
@@ -3455,11 +3456,13 @@ case 'audio': {
     const tipoAudio = ctx.quotedMessage.documentMessage ? 'document' : 'audio';
     const packname = `❄️ Esdeath-BOT\n👤 Solicitado por: ${pushname}`;
     const trabajoAudio = encolarStickerConAudio(sock, from, stickerPath, audioMsg, tipoAudio, {
-      quoted: info, seconds: 32, packname
+      quoted: info, seconds: 32, packname, esperarAviso: true
     });
     const posicion = trabajoAudio.position || 1;
-    if (posicion > 1) await enviar(`🎵 *Creando sticker con sonido... (Puesto ${formatoNumeroVE(posicion, 0)})*`);
-    else await enviar('🎵 *Creando sticker con sonido...*');
+    try {
+      if (posicion > 1) await enviar(`🎵 *Creando sticker con sonido... (Puesto ${formatoNumeroVE(posicion, 0)})*`);
+      else await enviar('🎵 *Creando sticker con sonido...*');
+    } finally { trabajoAudio.iniciar(); }
     await trabajoAudio;
     if (selected.timer) clearTimeout(selected.timer);
     selections.delete(selectionKey);
@@ -3518,10 +3521,12 @@ case 'tomp4': {
   if (tipo === 'tomp4' && !esSticker) return enviar(uso.tomp4);
 
   try {
-    const trabajoConversion = encolarConversion({ tipo, quotedMessage: mensajeCompleto, quotedWAMessage, getFileBuffer, baileys: { proto, downloadMediaMessage }, sock, chatJid: from, quoted: info });
+    const trabajoConversion = encolarConversion({ tipo, quotedMessage: mensajeCompleto, quotedWAMessage, getFileBuffer, baileys: { proto, downloadMediaMessage }, sock, chatJid: from, quoted: info, esperarAviso: true });
     const posicion = trabajoConversion.position || 1;
-    if (posicion > 1) await enviar(`❄️ *${tipo === 'tomp4' ? 'Convirtiendo sticker...' : 'Extrayendo audio...'} (Puesto ${formatoNumeroVE(posicion, 0)})*`);
-    else await enviar(tipo === 'tomp4' ? '❄️ *Convirtiendo sticker...*' : '❄️ *Extrayendo audio...*');
+    try {
+      if (posicion > 1) await enviar(`❄️ *${tipo === 'tomp4' ? 'Convirtiendo sticker...' : 'Extrayendo audio...'} (Puesto ${formatoNumeroVE(posicion, 0)})*`);
+      else await enviar(tipo === 'tomp4' ? '❄️ *Convirtiendo sticker...*' : '❄️ *Extrayendo audio...*');
+    } finally { trabajoConversion.iniciar(); }
     await trabajoConversion;
   } catch (error) {
     const mensaje = String(error?.message || error);
@@ -3561,11 +3566,13 @@ case 's2': {
     const { encolarStickerConSonido, obtenerEstadoColaS2 } = require('./fuction/sticker/sound');
     const pack = `❄️ Esdeath-BOT\n👤 Solicitado por: ${pushname}`;
     const trabajoS2 = encolarStickerConSonido(sock, from, video, {
-      quoted: info, seconds: Math.max(1, Number(video.seconds) || 32), packname: pack
+      quoted: info, seconds: Math.max(1, Number(video.seconds) || 32), packname: pack, esperarAviso: true
     });
     const posicion = trabajoS2.position || 1;
-    if (posicion > 1) await enviar(`❄️ *Creando sticker con sonido... (Puesto ${formatoNumeroVE(posicion, 0)})*`);
-    else await enviar('❄️ *Creando sticker con sonido...*');
+    try {
+      if (posicion > 1) await enviar(`❄️ *Creando sticker con sonido... (Puesto ${formatoNumeroVE(posicion, 0)})*`);
+      else await enviar('❄️ *Creando sticker con sonido...*');
+    } finally { trabajoS2.iniciar(); }
     await trabajoS2;
 
   } catch (error) {
@@ -3604,9 +3611,10 @@ case 'sticker':
   } else if(boij && boij.seconds <= 32){
     try {
       const { encolarStickerVideo } = require('./fuction/sticker/video-optimized')
-      const trabajoVideo = encolarStickerVideo(sock, from, boij, { quoted: info, packname: pack });
+      const trabajoVideo = encolarStickerVideo(sock, from, boij, { quoted: info, packname: pack, esperarAviso: true });
       const posicion = trabajoVideo.position || 1;
-      await enviar(`❄️ *Creando sticker...${posicion > 1 ? ` (Puesto ${formatoNumeroVE(posicion, 0)})` : ''}*`)
+      try { await enviar(`❄️ *Creando sticker...${posicion > 1 ? ` (Puesto ${formatoNumeroVE(posicion, 0)})` : ''}*`); }
+      finally { trabajoVideo.iniciar(); }
       await trabajoVideo
     } catch (error) {
       console.error('[S] Error al crear sticker de vídeo:', error?.stack || error)
