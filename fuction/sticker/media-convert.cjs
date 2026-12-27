@@ -411,11 +411,31 @@ async function convertirYEnviar({ tipo, quotedMessage, quotedWAMessage, getFileB
   }
 }
 
+cola.registrarRecuperador('media-tomp4', async (payload, contexto) => {
+  if (!contexto?.sock) throw new Error('WhatsApp aún no está conectado para recuperar la conversión.');
+  const baileys = await import('@whiskeysockets/baileys');
+  return convertirYEnviar({ ...payload, sock: contexto.sock, baileys });
+});
+
 function encolarConversion(opciones) {
   const tipo = opciones.tipo === 'tomp4' ? 'tomp4' : 'tomp3';
   const { esperarAviso = false, ...opcionesConversion } = opciones;
-  // Las opciones no serializables se mantienen en memoria dentro de la cola universal.
-  return cola.encolarTrabajoEnCola(`media-${tipo}`, null, () => convertirYEnviar(opcionesConversion), { persist: false, esperarAviso });
+  if (tipo === 'tomp4') {
+    // .tomp4 guarda solo los datos serializables necesarios para reconstruir
+    // la conversión después de un reinicio; el socket y Baileys se recuperan al conectar.
+    const payload = {
+      tipo,
+      quotedMessage: opcionesConversion.quotedMessage,
+      quotedWAMessage: opcionesConversion.quotedWAMessage,
+      chatJid: opcionesConversion.chatJid,
+      quoted: opcionesConversion.quoted
+    };
+    return cola.encolarTrabajoPersistente('media-tomp4', payload,
+      () => convertirYEnviar(opcionesConversion), { esperarAviso });
+  }
+  // .tomp3 permanece fuera de la cola y no se persiste como trabajo pendiente.
+  return cola.encolarTrabajoEnCola(`media-${tipo}`, null,
+    () => convertirYEnviar(opcionesConversion), { persist: false, esperarAviso });
 }
 
 module.exports = {
