@@ -43,8 +43,12 @@ assert.doesNotMatch(welcomeListener, /antifalsosResultadosIngreso|procesarIngres
   'La bienvenida no debe consultar ni esperar el resultado de AntiFalsos');
 assert.match(welcomeListener, /else if \(!accionIngreso\)/,
   'Los metadatos solo se pueden consultar en el flujo que no es de ingreso');
+const sendTitleAt = welcomeListener.indexOf('await sock.sendMessage(anu.id, { text: tituloBienvenida })');
 const sendWelcomeAt = welcomeListener.indexOf('await sock.sendMessage(anu.id, { text: bienvenida, mentions: [num] })');
-assert.ok(sendWelcomeAt > 0, 'No se encontró el envío de bienvenida');
+assert.ok(sendTitleAt > 0 && sendWelcomeAt > sendTitleAt, 'El título debe enviarse en un mensaje separado antes del contenido');
+assert.match(welcomeListener, /const tituloBienvenida = '❄️ \*¡BIENVENIDO\/A AL GRUPO!\*'/);
+assert.match(welcomeListener, /const bienvenida = `👤 ¡Hola, @/);
+assert.ok(!welcomeListener.slice(welcomeListener.indexOf('const bienvenida ='), sendWelcomeAt).includes('¡BIENVENIDO/A AL GRUPO!'), 'El contenido no debe repetir el título');
 assert.match(welcomeListener, /else if \(!accionIngreso\) \{\s*try \{\s*const version = versionMetadatosGrupo\(anu\.id\);\s*metadata = await sock\.groupMetadata\(anu\.id\);/,
   'La consulta de metadatos debe estar limitada al flujo que no es de ingreso');
 assert.ok(welcomeListener.indexOf('else if (!accionIngreso)') < sendWelcomeAt,
