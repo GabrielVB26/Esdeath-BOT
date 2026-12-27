@@ -3564,8 +3564,8 @@ case 's2': {
       quoted: info, seconds: Math.max(1, Number(video.seconds) || 32), packname: pack
     });
     const posicion = trabajoS2.position || 1;
-    if (posicion > 1) void enviar(`❄️ *Creando sticker con sonido... (Puesto ${formatoNumeroVE(posicion, 0)})*`);
-    else void enviar('❄️ *Creando sticker con sonido...*');
+    if (posicion > 1) await enviar(`❄️ *Creando sticker con sonido... (Puesto ${formatoNumeroVE(posicion, 0)})*`);
+    else await enviar('❄️ *Creando sticker con sonido...*');
     await trabajoS2;
 
   } catch (error) {
