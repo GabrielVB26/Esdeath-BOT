@@ -3385,7 +3385,7 @@ case 'toimg': {
     }, { esperarAviso: true });
     const posicion = trabajoImagen.position || 1;
     try { await enviar(`❄️ *Convirtiendo sticker a imagen...${posicion > 1 ? ` (Puesto ${formatoNumeroVE(posicion, 0)})` : ''}*`); }
-    finally { trabajoImagen.iniciar(); }
+    finally { trabajoImagen.iniciar?.(); }
     await trabajoImagen;
   } catch {
     return enviar('⚠️ No pude convertir ese sticker. Asegúrate de que sea un sticker estático.');
@@ -3462,7 +3462,7 @@ case 'audio': {
     try {
       if (posicion > 1) await enviar(`🎵 *Creando sticker con sonido... (Puesto ${formatoNumeroVE(posicion, 0)})*`);
       else await enviar('🎵 *Creando sticker con sonido...*');
-    } finally { trabajoAudio.iniciar(); }
+    } finally { trabajoAudio.iniciar?.(); }
     await trabajoAudio;
     if (selected.timer) clearTimeout(selected.timer);
     selections.delete(selectionKey);
@@ -3526,7 +3526,7 @@ case 'tomp4': {
     try {
       if (posicion > 1) await enviar(`❄️ *${tipo === 'tomp4' ? 'Convirtiendo sticker...' : 'Extrayendo audio...'} (Puesto ${formatoNumeroVE(posicion, 0)})*`);
       else await enviar(tipo === 'tomp4' ? '❄️ *Convirtiendo sticker...*' : '❄️ *Extrayendo audio...*');
-    } finally { trabajoConversion.iniciar(); }
+    } finally { trabajoConversion.iniciar?.(); }
     await trabajoConversion;
   } catch (error) {
     const mensaje = String(error?.message || error);
@@ -3572,7 +3572,7 @@ case 's2': {
     try {
       if (posicion > 1) await enviar(`❄️ *Creando sticker con sonido... (Puesto ${formatoNumeroVE(posicion, 0)})*`);
       else await enviar('❄️ *Creando sticker con sonido...*');
-    } finally { trabajoS2.iniciar(); }
+    } finally { trabajoS2.iniciar?.(); }
     await trabajoS2;
 
   } catch (error) {
@@ -3614,7 +3614,7 @@ case 'sticker':
       const trabajoVideo = encolarStickerVideo(sock, from, boij, { quoted: info, packname: pack, esperarAviso: true });
       const posicion = trabajoVideo.position || 1;
       try { await enviar(`❄️ *Creando sticker...${posicion > 1 ? ` (Puesto ${formatoNumeroVE(posicion, 0)})` : ''}*`); }
-      finally { trabajoVideo.iniciar(); }
+      finally { trabajoVideo.iniciar?.(); }
       await trabajoVideo
     } catch (error) {
       console.error('[S] Error al crear sticker de vídeo:', error?.stack || error)
