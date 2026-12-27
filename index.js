@@ -1115,13 +1115,14 @@ sock.ev.on('group-participants.update', async (anu) => {
     }
     if (!participantes.length) return;
 
-    // La bienvenida obtiene sus propios metadatos, sin esperar ni depender
-    // del resultado de AntiFalsos.
+    // Para ingresos, la bienvenida no espera consultas de red: se envía
+    // inmediatamente usando el propio evento. Los metadatos solo se consultan
+    // para promociones, que necesitan el nombre del grupo.
     let metadata = null;
     const cache = groupMetadataCache.get(anu.id);
     if (cache?.data && Array.isArray(cache.data.participants) && Date.now() - cache.at < 5 * 60 * 1000) {
       metadata = cache.data;
-    } else {
+    } else if (!accionIngreso) {
       try {
         const version = versionMetadatosGrupo(anu.id);
         metadata = await sock.groupMetadata(anu.id);
@@ -1130,19 +1131,13 @@ sock.ev.on('group-participants.update', async (anu) => {
         console.log('[BIENVENIDA] No se pudieron consultar los metadatos:', metadataError?.message || metadataError);
       }
     }
-    if (accionIngreso && !Array.isArray(metadata?.participants)) {
-      console.log('[BIENVENIDA] No se enviará una cantidad incorrecta: no se pudieron obtener los integrantes actuales.');
-      return;
-    }
     const grupo = metadata?.subject || 'este grupo';
     const listaMiembros = Array.isArray(metadata?.participants) ? metadata.participants : [];
-    // Si WhatsApp entrega el evento unos instantes antes de actualizar la lista
-    // de metadatos, sumar solo los nuevos participantes que aún no aparezcan.
-    const nuevosNoIncluidos = accionIngreso
+    const nuevosNoIncluidos = accionIngreso && listaMiembros.length
       ? participantes.filter(jid => !obtenerMiembroPorIdentidad(listaMiembros, jid)).length
       : 0;
-    const miembros = listaMiembros.length + nuevosNoIncluidos;
-    const miembrosFormato = miembros.toLocaleString('es-VE');
+    const miembros = listaMiembros.length ? listaMiembros.length + nuevosNoIncluidos : null;
+    const miembrosFormato = miembros === null ? null : miembros.toLocaleString('es-VE');
 
     for (const num of participantes) {
       if (accionIngreso) {
@@ -1150,7 +1145,10 @@ sock.ev.on('group-participants.update', async (anu) => {
         let welcomeConfig = {};
         try { welcomeConfig = JSON.parse(fs.readFileSync(welcomeTextPath, 'utf8')); } catch {}
         const fraseNormas = String(welcomeConfig[anu.id] || '📜 Te invitamos a leer las normas del grupo para mantener una buena convivencia.');
-        const bienvenida = `❄️ *¡BIENVENIDO/A AL GRUPO!*\n\n👤 ¡Hola, @${String(num).split('@')[0]}!\n\n💙 Nos alegra tenerte aquí.\n\n*${fraseNormas}*\n\n❄️ ¡Ahora somos *${miembrosFormato} integrantes*! 💙`;
+        const lineaMiembros = miembrosFormato
+          ? `\\n\\n❄️ ¡Ahora somos *${miembrosFormato} integrantes*! 💙`
+          : `\\n\\n❄️ ¡Gracias por formar parte del grupo! 💙`;
+        const bienvenida = `❄️ *¡BIENVENIDO/A AL GRUPO!*\\n\\n👤 ¡Hola, @${String(num).split('@')[0]}!\\n\\n💙 Nos alegra tenerte aquí.\\n\\n*${fraseNormas}*${lineaMiembros}`;
         await sock.sendMessage(anu.id, { text: bienvenida, mentions: [num] });
       }
 
