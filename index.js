@@ -53,6 +53,83 @@ const antilinkAvisosPath = './settings/Grupo/Json/antilink_avisos.json';
 const antilink2Path = './settings/Grupo/Json/antilink2.json';
 const actividadPath = './settings/Grupo/Json/actividad.json';
 
+// Registro persistente de mensajes para .delall. Solo guarda claves de WhatsApp
+// e identidades; nunca almacena el contenido de los mensajes.
+const delAllDir = './settings/Grupo/Json/delall';
+const delAllCache = new Map();
+
+function rutaRegistroDelAll(grupo) {
+  const nombre = Buffer.from(String(grupo)).toString('hex');
+  return path.join(delAllDir, nombre + '.jsonl');
+}
+
+function cargarRegistroDelAll(grupo) {
+  if (delAllCache.has(grupo)) return delAllCache.get(grupo);
+  const archivo = rutaRegistroDelAll(grupo);
+  let registros = [];
+  try {
+    if (fs.existsSync(archivo)) {
+      registros = fs.readFileSync(archivo, 'utf8').split(/\\r?\\n/)
+        .filter(Boolean).map(linea => JSON.parse(linea))
+        .filter(registro => registro && registro.id && Array.isArray(registro.identidades));
+    }
+  } catch (error) {
+    console.log('[DELALL] No se pudo leer el registro:', error?.message || error);
+  }
+  const vistos = new Set();
+  registros = registros.filter(registro => {
+    if (vistos.has(registro.id)) return false;
+    vistos.add(registro.id);
+    return true;
+  });
+  delAllCache.set(grupo, registros);
+  return registros;
+}
+
+function registrarMensajeDelAll(mensaje) {
+  const key = mensaje?.key;
+  const grupo = String(key?.remoteJid || '');
+  if (!grupo.endsWith('@g.us') || key?.fromMe || !key?.id) return;
+  const participante = key.participant || key.participantPn || key.participantLid || key.participantAlt;
+  const identidades = [...new Set([
+    key.participant, key.participantAlt, key.participantPn, key.participantLid,
+    key.senderPn, key.senderLid, key.remoteJidAlt, participante
+  ].filter(Boolean).map(normalizarJid))];
+  if (!participante || !identidades.length) return;
+  const registros = cargarRegistroDelAll(grupo);
+  if (registros.some(registro => registro.id === key.id)) return;
+  const rawTimestamp = mensaje.messageTimestamp;
+  const timestamp = Number(
+    rawTimestamp && typeof rawTimestamp.toNumber === 'function'
+      ? rawTimestamp.toNumber()
+      : (rawTimestamp?.low ?? rawTimestamp)
+  ) || Math.floor(Date.now() / 1000);
+  const registro = {
+    id: String(key.id),
+    participant: String(participante),
+    participantAlt: key.participantAlt ? String(key.participantAlt) : null,
+    identities: identidades,
+    timestamp
+  };
+  try {
+    fs.mkdirSync(delAllDir, { recursive: true });
+    fs.appendFileSync(rutaRegistroDelAll(grupo), JSON.stringify(registro) + '\\n');
+    registros.push(registro);
+  } catch (error) {
+    console.log('[DELALL] No se pudo guardar un mensaje:', error?.message || error);
+  }
+}
+
+function guardarRegistroDelAll(grupo, registros) {
+  const archivo = rutaRegistroDelAll(grupo);
+  fs.mkdirSync(delAllDir, { recursive: true });
+  const temporal = archivo + '.tmp';
+  fs.writeFileSync(temporal, registros.map(registro => JSON.stringify(registro)).join('\\n') + (registros.length ? '\\n' : ''));
+  fs.renameSync(temporal, archivo);
+  delAllCache.set(grupo, registros);
+}
+
+
 for (const [file, initial] of [
   [mutePath, { groups: {} }],
   [antifalsosPath, { groups: {} }],
@@ -1354,6 +1431,9 @@ sock.ev.on('messages.upsert', async m => {
  // comandos. El quotedMessage de WhatsApp puede omitir el audio del sticker.
  const cacheStickersEntrantes = require('./fuction/sticker/inbound-sticker-cache.cjs');
  for (const mensajeEntrante of (Array.isArray(m?.messages) ? m.messages : [])) {
+   try { registrarMensajeDelAll(mensajeEntrante); }
+   catch (registroError) { console.log('[DELALL] Error registrando mensaje:', registroError?.message || registroError); }
+
    try { cacheStickersEntrantes.guardarMensajeSticker(mensajeEntrante); }
    catch { /* La caché es auxiliar; no debe interrumpir la recepción de mensajes. */ }
  }
@@ -2422,7 +2502,7 @@ if (isGroup && !isBot) {
 // Solo se ejecutan los comandos de administración, protección y stickers.
 // Todo comando que no aparezca aquí queda deshabilitado aunque exista código heredado.
 const COMANDOS_ESDEATH_PERMITIDOS = new Set([
-  'opinar', 'dolar', 'bcv', 'euro', 'usdt', 'calcular', 'noticias', 'editwelcome', 'saudio', 'audio', 'tomp3', 'tomp4', 'canal', 'canales', 'salbot', 'link', 'enlace', 'serbot', 'code', 'repositorio', 'update', 'actualizar', 'upgrade', 'seradmin', 'noseradmin', 'banuser', 'desbanuser', 'antispam', 'advertenciasall', 'reiniciaradvertenciasall', 'del', 'abrir', 'cerrar', 'menu', 'help', 'bot', 'botglobal', 'reiniciar', 'infobot', 'ping', 'pin', 'entra', 'welcome', 'bienvenida', 'bang', 'bangp', 'desbangp', 'desbang', 'desban', 'unban', 'invocar', 'fantasmas', 'ghosts', 'ejecutarfantasmas', 'purga', 'banall', 'anuncio', 'modoadmin', 'etiquetar', 'notify', 'kick', 'ban', 'antilink', 'antilink2', 'toimg', 's', 's2', 'sticker', 'palabras', 'filtro', 'wordfilter', 'mute', 'silenciar', 'unmute', 'desmute', 'desilenciar', 'promote', 'promover', 'demote', 'degradar', 'antifalsos', 'antifake', 'advertir', 'warn', 'advertencias', 'warnings', 'quitaradvertencia', 'delwarn', 'reiniciaradvertencias', 'resetwarn', 'agregarpalabra', 'addword', 'eliminarpalabra', 'delword', 'listaofensivas', 'filterwords'
+  'opinar', 'dolar', 'bcv', 'euro', 'usdt', 'calcular', 'noticias', 'editwelcome', 'saudio', 'audio', 'tomp3', 'tomp4', 'canal', 'canales', 'salbot', 'link', 'enlace', 'serbot', 'code', 'repositorio', 'update', 'actualizar', 'upgrade', 'seradmin', 'noseradmin', 'banuser', 'desbanuser', 'antispam', 'advertenciasall', 'reiniciaradvertenciasall', 'del', 'delall', 'abrir', 'cerrar', 'menu', 'help', 'bot', 'botglobal', 'reiniciar', 'infobot', 'ping', 'pin', 'entra', 'welcome', 'bienvenida', 'bang', 'bangp', 'desbangp', 'desbang', 'desban', 'unban', 'invocar', 'fantasmas', 'ghosts', 'ejecutarfantasmas', 'purga', 'banall', 'anuncio', 'modoadmin', 'etiquetar', 'notify', 'kick', 'ban', 'antilink', 'antilink2', 'toimg', 's', 's2', 'sticker', 'palabras', 'filtro', 'wordfilter', 'mute', 'silenciar', 'unmute', 'desmute', 'desilenciar', 'promote', 'promover', 'demote', 'degradar', 'antifalsos', 'antifake', 'advertir', 'warn', 'advertencias', 'warnings', 'quitaradvertencia', 'delwarn', 'reiniciaradvertencias', 'resetwarn', 'agregarpalabra', 'addword', 'eliminarpalabra', 'delword', 'listaofensivas', 'filterwords'
 ]);
 if (comando && !COMANDOS_ESDEATH_PERMITIDOS.has(comando)) return;
 
@@ -2829,6 +2909,68 @@ case 'reiniciaradvertenciasall': {
   if (data.advertencias?.[from]) data.advertencias[from] = {};
   guardarJsonSeguro(moderacionPath, data);
   return enviar('🧹 *ADVERTENCIAS REINICIADAS*\n\nSe eliminaron todas las advertencias registradas de este grupo.');
+}
+break;
+
+case 'delall': {
+  if (!isGroup) return enviar('❄️ Este comando solo funciona en grupos.');
+  if (!isGroupAdmins && !isOwner) return enviar(respuesta.admin);
+  if (!isBotGroupAdmins) return enviar(respuesta.botadmin);
+
+  const objetivo = obtenerObjetivo(info, args[0], groupMembers);
+  if (!esObjetivoValido(objetivo)) return enviar('⚠️ *Responde a un mensaje o etiqueta a un usuario.*');
+
+  const ctx = info?.message?.extendedTextMessage?.contextInfo
+    || info?.message?.contextInfo || null;
+  const idAncla = ctx?.stanzaId ? String(ctx.stanzaId) : null;
+  const registros = cargarRegistroDelAll(from);
+  const coincidencias = registros.map((registro, indice) => ({ registro, indice }))
+    .filter(({ registro }) => identidadesCoinciden(registro.identities, [objetivo]));
+
+  let limite = registros.length - 1;
+  if (idAncla) {
+    const indiceAncla = registros.findIndex(registro =>
+      registro.id === idAncla &&
+      identidadesCoinciden(registro.identities, [objetivo])
+    );
+    if (indiceAncla < 0) {
+      return enviar('⚠️ *No hay mensajes registrados desde ese mensaje hacia atrás.*');
+    }
+    limite = indiceAncla;
+  }
+
+  const pendientes = coincidencias
+    .filter(({ indice }) => indice <= limite)
+    .sort((a, b) => b.indice - a.indice);
+  if (!pendientes.length) return enviar('⚠️ *No hay mensajes para limpiar.*');
+
+  // Mensajes independientes: el aviso inicial permanece en el chat.
+  await sock.sendMessage(from, { text: '🧹 *Limpiando mensajes...*' });
+  const eliminados = new Set();
+  for (const { registro } of pendientes) {
+    try {
+      await sock.sendMessage(from, {
+        delete: {
+          remoteJid: from,
+          fromMe: false,
+          id: registro.id,
+          participant: registro.participant
+        }
+      });
+      eliminados.add(registro.id);
+    } catch (error) {
+      console.log('[DELALL] No se pudo eliminar un mensaje:', error?.message || error);
+    }
+    await sleep(650);
+  }
+
+  if (eliminados.size) {
+    const restantes = registros.filter(registro => !eliminados.has(registro.id));
+    try { guardarRegistroDelAll(from, restantes); }
+    catch (error) { console.log('[DELALL] No se pudo actualizar el registro:', error?.message || error); }
+  }
+  await sock.sendMessage(from, { text: '🧹 *Limpieza completa*' });
+  return;
 }
 break;
 
