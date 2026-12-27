@@ -2591,25 +2591,40 @@ case 'noticias': {
     ];
     const decodificar = texto => String(texto || '')
       .replace(/<!\[CDATA\[|\]\]>/g, '')
+      .replace(/&nbsp;|&#160;/gi, ' ')
       .replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
-      .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+      .replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+      .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+      .replace(/&#x([\da-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
       .replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
-    const limpiarResumen = (resumenOriginal, tituloOriginal) => {
+    const normalizarTexto = texto => String(texto || '').toLocaleLowerCase('es')
+      .normalize('NFD').replace(/\p{Diacritic}/gu, '')
+      .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+    const quitarPrefijo = (texto, prefijo) => {
+      const original = String(texto || '').trim();
+      const buscado = String(prefijo || '').trim();
+      if (!original || !buscado) return original;
+      if (normalizarTexto(original.slice(0, buscado.length)) !== normalizarTexto(buscado)) return original;
+      const siguiente = original.charAt(buscado.length);
+      if (siguiente && /[\p{L}\p{N}]/u.test(siguiente)) return original;
+      return original.slice(buscado.length).replace(/^[\s\-–—:|·.,;]+/, '').trim();
+    };
+    const limpiarResumen = (resumenOriginal, tituloOriginal, fuenteOriginal) => {
       let resumen = String(resumenOriginal || '').replace(/\s+/g, ' ').trim();
-      const titulo = String(tituloOriginal || '').replace(/\s+/g, ' ').trim();
-      if (!resumen || !titulo) return resumen;
-      const normalizar = texto => texto.toLocaleLowerCase('es')
-        .normalize('NFD').replace(/\p{Diacritic}/gu, '')
-        .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-      const tituloNormalizado = normalizar(titulo);
-      // Google News puede repetir el titular al comienzo de description.
-      // Se elimina únicamente la coincidencia inicial, conservando el contenido restante.
-      for (let intento = 0; intento < 3 && resumen; intento++) {
-        if (normalizar(resumen) === tituloNormalizado) return '';
-        if (normalizar(resumen.slice(0, titulo.length)) !== tituloNormalizado) break;
-        resumen = resumen.slice(titulo.length).replace(/^[\s\-–—:|·.]+/, '').trim();
+      resumen = quitarPrefijo(resumen, tituloOriginal);
+      resumen = quitarPrefijo(resumen, fuenteOriginal);
+      resumen = resumen.replace(/\s+/g, ' ').trim();
+      resumen = resumen.replace(/\s+ver más títulos y perspectivas en google noticias\.?$/i, '').trim();
+      if (!resumen || normalizarTexto(resumen) === normalizarTexto(tituloOriginal)) return '';
+      return resumen;
+    };
+    const limpiarTitular = (tituloOriginal, fuenteOriginal) => {
+      let titulo = String(tituloOriginal || '').trim();
+      const fuente = String(fuenteOriginal || '').trim();
+      if (fuente && normalizarTexto(titulo.slice(-fuente.length)) === normalizarTexto(fuente)) {
+        titulo = titulo.slice(0, -fuente.length).replace(/[\s\-–—:|·.,]+$/, '').trim();
       }
-      return normalizar(resumen) === tituloNormalizado ? '' : resumen;
+      return titulo;
     };
     const resultados = [];
     for (const url of feeds) {
@@ -2618,9 +2633,9 @@ case 'noticias': {
       const xml = await r.text();
       for (const item of xml.match(/<item>[\s\S]*?<\/item>/gi) || []) {
         const get = tag => decodificar((item.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`, 'i')) || [,''])[1]);
-        const title = get('title').trim();
-        const summary = limpiarResumen(get('description'), title).slice(0, 220);
         const source = get('source') || 'Fuente no identificada';
+        const title = limpiarTitular(get('title'), source);
+        const summary = limpiarResumen(get('description'), title, source).slice(0, 220);
         const pubDate = Date.parse(get('pubDate'));
         const age = Number.isFinite(pubDate) ? Date.now() - pubDate : Infinity;
         if (!title || age > 36 * 3600_000 || age < -5 * 60_000) continue;
@@ -2659,38 +2674,23 @@ case 'noticias': {
       return;
     }
     const fechaEdicion = new Date().toLocaleDateString('es-VE', { timeZone: 'America/Caracas', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-    const ajustarLineas = (texto, maximo = 36) => {
-      const palabras = String(texto || '').trim().split(/\s+/);
-      const lineas = [];
-      let linea = '';
-      for (const palabra of palabras) {
-        if (!linea) linea = palabra;
-        else if ((linea + ' ' + palabra).length <= maximo) linea += ' ' + palabra;
-        else { lineas.push(linea); linea = palabra; }
-      }
-      if (linea) lineas.push(linea);
-      return lineas.join('\n│ ');
-    };
-    const bloques = unique.map((x,i) => {
-      const titulo = ajustarLineas(x.title, 34);
-      const resumen = x.summary ? `\n│\n│ ${ajustarLineas(x.summary, 38)}` : '';
-      const fuente = ajustarLineas([...x.fuentes].slice(0, 2).join(' · '), 34);
-      return `╭─〔 📰 *NOTICIA ${String(i + 1).padStart(2, '0')}* 〕
-│
-│ *${titulo}*${resumen}
-│
-╰─ 🗞️ _${fuente}_`;
+    const bloques = unique.map((x, i) => {
+      const titulo = String(x.title || '').trim();
+      const resumen = String(x.summary || '').trim();
+      const fuentes = [...x.fuentes].slice(0, 2).join(' · ');
+      return [
+        \`*\${String(i + 1).padStart(2, '0')} · \${titulo}*\`,
+        resumen ? \`📝 \${resumen}\` : '',
+        \`_🗞️ \${fuentes}_\`
+      ].filter(Boolean).join('\n');
     });
-    const mensaje = `╭─〔 🌎 *ESDEATH-BOT · NOTICIAS* 〕
-│
-│ 🇻🇪 Venezuela y el mundo
-│
-│ 📅 ${fechaEdicion.charAt(0).toLocaleUpperCase('es') + fechaEdicion.slice(1)}
-╰────────────────────
+    const mensaje = \`📰 *ESDEATH-BOT | NOTICIAS*
+🇻🇪 *Venezuela y el mundo*
+📅 \${fechaEdicion.charAt(0).toLocaleUpperCase('es') + fechaEdicion.slice(1)}
 
-${bloques.join('\n\n')}
+\${bloques.join('\n\n')}
 
-❄️ _Edición diaria · Máximo 5 noticias_`;
+❄️ _Edición diaria · Máximo 5 noticias_\`;
     await enviar(mensaje);
     estadoNoticias.groups ||= {};
     estadoNoticias.groups[from] = diaCaracas;
