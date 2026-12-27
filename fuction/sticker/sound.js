@@ -772,11 +772,12 @@ async function encolarStickerConAudio(sock, chatJid, stickerPath, audioMessage, 
   const id = require('crypto').randomUUID();
   const cleanupDir = cola.obtenerDirectorioTrabajo(id);
   const stickerPersistente = path.join(cleanupDir, 'sticker.webp');
-  const payload = serializar({ chatJid, stickerPath: stickerPersistente, sourceStickerPath: stickerPath, audioMessage, audioType, options, cleanupDir });
+  const { esperarAviso = false, ...opcionesAudio } = options;
+  const payload = serializar({ chatJid, stickerPath: stickerPersistente, sourceStickerPath: stickerPath, audioMessage, audioType, options: opcionesAudio, cleanupDir });
   return cola.encolarTrabajoEnCola('sticker-sound', payload, async () => {
     await fs.promises.copyFile(stickerPath, stickerPersistente, fs.constants.COPYFILE_EXCL);
     return ejecutarAudioDesdeMensaje(sock, chatJid, payload, cleanupDir);
-  }, { cleanupDir, id, esperarAviso: options.esperarAviso === true });
+  }, { cleanupDir, id, esperarAviso });
 }
 function obtenerPesoVideoBytes(videoMessage) {
   try {
@@ -797,11 +798,12 @@ function obtenerEstadoColaS2(videoMessage) {
 async function encolarStickerConSonido(sock, chatJid, videoMessage, options = {}) {
   const id = require('crypto').randomUUID();
   const cleanupDir = cola.obtenerDirectorioTrabajo(id);
-  const payload = serializar({ chatJid, videoMessage, options, cleanupDir });
+  const { esperarAviso = false, ...opcionesSticker } = options;
+  const payload = serializar({ chatJid, videoMessage, options: opcionesSticker, cleanupDir });
   return cola.encolarTrabajoPersistentePorPeso('sticker-sound', payload, async () => {
     const media = await prepararVideoSonido(videoMessage, cleanupDir);
-    return crearStickerConSonido(sock, chatJid, media, options);
-  }, { cleanupDir, id, esperarAviso: options.esperarAviso === true });
+    return crearStickerConSonido(sock, chatJid, media, opcionesSticker);
+  }, { cleanupDir, id, esperarAviso });
 }
 
 module.exports = { encolarStickerConSonido, encolarStickerConAudio, obtenerEstadoCola, obtenerEstadoColaS2, obtenerPesoVideoBytes, instalarParcheAudio };
