@@ -60,6 +60,8 @@ async function ejecutarCola() {
       try {
         if (pausada) { trabajos.unshift(trabajo); activo = null; escribirEstado(); break; }
         // La tarea incluye conversión y envío a WhatsApp; el turno no se libera antes.
+        // La barrera garantiza que el aviso de cola se haya intentado enviar antes del procesamiento.
+        if (trabajo.esperarAviso) await trabajo.avisoListo;
         const resultado = await trabajo.tarea();
         trabajo.resolve?.(resultado);
       } catch (error) {
@@ -90,21 +92,32 @@ function agregarTrabajo(tarea, descriptor = null, opciones = {}) {
     tarea, descriptor, cleanupDir: opciones.cleanupDir || descriptor?.cleanupDir || null,
     queuedAt: descriptor?.queuedAt || Date.now(), resolve: null, reject: null
   };
-  let position = 1;
+  let liberarAviso;
+  trabajo.esperarAviso = opciones.esperarAviso === true;
+  trabajo.avisoListo = trabajo.esperarAviso
+    ? new Promise(resolve => { liberarAviso = resolve; })
+    : Promise.resolve();
   const promise = new Promise((resolve, reject) => {
     trabajo.resolve = resolve;
     trabajo.reject = reject;
-    // El activo ocupa el primer puesto; la numeración es global para todos los comandos.
-    position = trabajos.length + (activo ? 1 : 0) + 1;
     trabajos.push(trabajo);
     try { escribirEstado(); }
-    catch (error) { trabajos.pop(); limpiarTrabajo(trabajo); reject(error); return; }
+    catch (error) { trabajos.pop(); limpiarTrabajo(trabajo); reject(error); liberarAviso?.(); return; }
     void ejecutarCola();
   });
-  promise.position = position;
+  // Posición calculada al consultarla, no congelada al momento de encolar.
+  Object.defineProperty(promise, 'position', {
+    enumerable: true,
+    get() {
+      if (activo === trabajo) return 1;
+      const index = trabajos.indexOf(trabajo);
+      return index < 0 ? 1 : index + (activo ? 1 : 0) + 1;
+    }
+  });
+  promise.iniciar = () => { if (liberarAviso) { const liberar = liberarAviso; liberarAviso = null; liberar(); } };
   return promise;
 }
-function encolarProcesamientoSticker(tarea) { return agregarTrabajo(tarea); }
+function encolarProcesamientoSticker(tarea, opciones = {}) { return agregarTrabajo(tarea, null, opciones); }
 function encolarTrabajoPersistente(tipo, payload, tarea, opciones = {}) {
   if (!recuperadores.has(tipo)) {
     if (opciones.cleanupDir) { try { fs.rmSync(opciones.cleanupDir, { recursive: true, force: true }); } catch {} }
@@ -113,8 +126,7 @@ function encolarTrabajoPersistente(tipo, payload, tarea, opciones = {}) {
   const descriptor = { id: opciones.id || crypto.randomUUID(), type: tipo, payload, queuedAt: Date.now(), cleanupDir: opciones.cleanupDir || null };
   return agregarTrabajo(tarea, descriptor, opciones);
 }
-// Compatibilidad con los módulos actuales: los antiguos carriles rápido/pesado
-// y audio/tomp3/tomp4 ahora se insertan en la misma cola FIFO.
+// Alias de compatibilidad: todos los tipos se insertan en la misma cola FIFO.
 function encolarTrabajoPersistentePorPeso(tipo, payload, tarea, opciones = {}) {
   return encolarTrabajoPersistente(tipo, payload, tarea, opciones);
 }
