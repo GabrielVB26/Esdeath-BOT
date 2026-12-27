@@ -178,7 +178,7 @@ let bngp = JSON.parse(fs.readFileSync('./settings/Grupo/Json/grupo.json'))
 // 𝚃𝙸𝙼𝙴
 const moment = require("moment-timezone") 
 const time = moment.tz('America/Caracas').format('DD/MM HH:mm:ss')
-const horap = moment().format('HH')
+const horap = moment.tz('America/Caracas').format('HH')
 var timeFt ='Saludos ❄️'
 if (horap >= '01' && horap <= '05') {
   timeFt = '𝘽𝙪𝙚𝙣𝙤𝙨 𝙙𝙞𝙖𝙨 ❄️'
@@ -1557,9 +1557,9 @@ function parseNumeroVE(valor) {
 const formatoNumeroVE = (valor, maxDecimales = 2) => Number(valor).toLocaleString('es-VE', { maximumFractionDigits: maxDecimales });
 
 const deviceType = info.key.id.length > 21 ? 'Android' : info.key.id.substring(0, 2) == '3A' ? 'IPhone' : 'WhatsApp web'
-const options = { timeZone: 'America/Lima', hour12: false }
-const data = new Date().toLocaleDateString('PE', { ...options, day: '2-digit', month: '2-digit', year: '2-digit' })
-const hora = new Date().toLocaleTimeString('PE', options) 
+const options = { timeZone: 'America/Caracas', hour12: false }
+const data = new Date().toLocaleDateString('es-VE', { ...options, day: '2-digit', month: '2-digit', year: '2-digit' })
+const hora = new Date().toLocaleTimeString('es-VE', options) 
 
            // Constantes if nuevas
   const iswelkom = isGroup ? welkom.includes(from) : false
@@ -2594,6 +2594,26 @@ case 'noticias': {
       .replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
       .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
       .replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+    const limpiarResumen = (resumenOriginal, tituloOriginal) => {
+      let resumen = String(resumenOriginal || '').replace(/\\s+/g, ' ').trim();
+      const titulo = String(tituloOriginal || '').replace(/\\s+/g, ' ').trim();
+      if (!resumen || !titulo) return resumen;
+      const normalizar = texto => texto.toLocaleLowerCase('es')
+        .normalize('NFD').replace(/\\p{Diacritic}/gu, '')
+        .replace(/[^\\p{L}\\p{N}]+/gu, ' ').trim();
+      const tituloNormalizado = normalizar(titulo);
+      // Google News puede repetir el titular al comienzo de description.
+      // Se elimina únicamente la coincidencia inicial, conservando el contenido restante.
+      const escapar = texto => texto.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\    const resultados = [];
+    for (const url of feeds) {');
+      const patronTitulo = new RegExp('^' + escapar(titulo).replace(/\\s+/g, '\\\\s+') + '(?:\\s*[-–—:|·.]\\s*|\\s+|$)', 'i');
+      for (let intento = 0; intento < 3 && resumen; intento++) {
+        if (normalizar(resumen) === tituloNormalizado) return '';
+        if (!patronTitulo.test(resumen)) break;
+        resumen = resumen.replace(patronTitulo, '').trim();
+      }
+      return normalizar(resumen) === tituloNormalizado ? '' : resumen;
+    };
     const resultados = [];
     for (const url of feeds) {
       const r = await fetch(url, { signal: AbortSignal.timeout(12000), headers: { 'User-Agent': 'Esdeath-BOT/1.0' } });
@@ -2601,8 +2621,8 @@ case 'noticias': {
       const xml = await r.text();
       for (const item of xml.match(/<item>[\s\S]*?<\/item>/gi) || []) {
         const get = tag => decodificar((item.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`, 'i')) || [,''])[1]);
-        const title = get('title');
-        const summary = get('description').slice(0, 220);
+        const title = get('title').trim();
+        const summary = limpiarResumen(get('description'), title).slice(0, 220);
         const source = get('source') || 'Fuente no identificada';
         const pubDate = Date.parse(get('pubDate'));
         const age = Number.isFinite(pubDate) ? Date.now() - pubDate : Infinity;
