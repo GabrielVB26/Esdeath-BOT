@@ -3538,29 +3538,39 @@ case 'tomp4': {
   if (tipo === 'tomp3' && !esVideo && !esSticker) return enviar(uso.tomp3);
   if (tipo === 'tomp4' && !esSticker) return enviar(uso.tomp4);
 
+  const opcionesConversion = { tipo, quotedMessage: mensajeCompleto, quotedWAMessage, getFileBuffer, baileys: { proto, downloadMediaMessage }, sock, chatJid: from, quoted: info };
+
+  if (tipo === 'tomp3') {
+    // Ejecutar fuera del ciclo del mensaje: no entra en la cola universal ni
+    // mantiene ocupado el listener mientras descarga, convierte y envía el MP3.
+    setImmediate(() => {
+      void convertirYEnviar(opcionesConversion).catch(async error => {
+        const mensaje = String(error?.message || error);
+        console.error('[TOMP3]', error?.stack || error);
+        let aviso = '❄️ No se pudo extraer el audio. Inténtalo nuevamente.';
+        if (mensaje === 'NO_VIDEO' || mensaje === 'NO_STICKER') aviso = uso.tomp3;
+        else if (mensaje === 'NO_AUDIO' || mensaje === 'NO_AUDIO_TRACK') aviso = '❄️ No se encontró audio en el contenido.';
+        try { await sock.sendMessage(from, { text: aviso }, { quoted: info }); }
+        catch (envioError) { console.error('[TOMP3] No se pudo enviar el aviso de error:', envioError?.message || envioError); }
+      });
+    });
+    return;
+  }
+
   try {
-    const opcionesConversion = { tipo, quotedMessage: mensajeCompleto, quotedWAMessage, getFileBuffer, baileys: { proto, downloadMediaMessage }, sock, chatJid: from, quoted: info };
-    if (tipo === 'tomp3') {
-      // .tomp3 se procesa de forma independiente: no ocupa puesto ni bloquea la cola de stickers.
-      await convertirYEnviar(opcionesConversion);
-    } else {
-      const trabajoConversion = encolarConversion({ ...opcionesConversion, esperarAviso: true });
-      try {
-        await enviarAvisoCola(trabajoConversion, posicion => `❄️ *Convirtiendo sticker...${posicion > 1 ? ` (Puesto ${formatoNumeroVE(posicion, 0)})` : ''}*`);
-      } catch (error) { console.error('[COLA] No se pudo enviar el aviso de .tomp4:', error?.message || error); }
-      finally { trabajoConversion.iniciar?.(); }
-      await trabajoConversion;
-    }
+    const trabajoConversion = encolarConversion({ ...opcionesConversion, esperarAviso: true });
+    try {
+      await enviarAvisoCola(trabajoConversion, posicion => `❄️ *Convirtiendo sticker...${posicion > 1 ? ` (Puesto ${formatoNumeroVE(posicion, 0)})` : ''}*`);
+    } catch (error) { console.error('[COLA] No se pudo enviar el aviso de .tomp4:', error?.message || error); }
+    finally { trabajoConversion.iniciar?.(); }
+    await trabajoConversion;
   } catch (error) {
     const mensaje = String(error?.message || error);
-    console.error(`[${tipo.toUpperCase()}]`, error?.stack || error);
-    if (mensaje === 'NO_VIDEO' || mensaje === 'NO_STICKER') return enviar(uso[tipo]);
+    console.error('[TOMP4]', error?.stack || error);
+    if (mensaje === 'NO_VIDEO' || mensaje === 'NO_STICKER') return enviar(uso.tomp4);
     if (mensaje === 'NO_AUDIO' || mensaje === 'NO_AUDIO_TRACK') return enviar('❄️ No se encontró audio en el contenido.');
     if (/no contiene una animación WebP válida|no contiene fotogramas animados decodificables/i.test(mensaje)) return enviar('⚠️ El sticker no es animado.');
-    if (/FFmpeg|FFprobe|node-webpmux|fotogramas|dimensiones|WebP|supera el límite|10 minutos|archivo multimedia/i.test(mensaje)) {
-      return enviar(tipo === 'tomp4' ? '⚠️ *NO SE PUDO CONVERTIR EL STICKER*' : '❄️ No se pudo extraer el audio. Inténtalo nuevamente.');
-    }
-    return enviar(tipo === 'tomp4' ? '⚠️ *NO SE PUDO CONVERTIR EL STICKER*' : '❄️ No se pudo extraer el audio. Inténtalo nuevamente.');
+    return enviar('⚠️ *NO SE PUDO CONVERTIR EL STICKER*');
   }
 }
 break;
