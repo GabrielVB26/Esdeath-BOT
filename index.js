@@ -1620,24 +1620,10 @@ function DLT_FL(file) {
  const enviar = (texto, opciones = {}) => {
  return sock.sendMessage(from, { text: texto, ...opciones }, { quoted: info })
  }
- // Mantiene el puesto del aviso sincronizado con la cola mientras el trabajo espera.
+ // El puesto se informa una sola vez al entrar; no se crean temporizadores
+ // ni ediciones periódicas por cada grupo/trabajo.
  const enviarAvisoCola = async (trabajo, crearTexto) => {
-   const mensaje = await enviar(crearTexto(trabajo.position || 1));
-   let ultimaPosicion = trabajo.position || 1;
-   const actualizar = async () => {
-     const posicionActual = trabajo.position || 1;
-     if (!mensaje?.key || posicionActual === ultimaPosicion) return;
-     ultimaPosicion = posicionActual;
-     try {
-       await sock.sendMessage(from, { text: crearTexto(posicionActual), edit: mensaje.key });
-     } catch (error) {
-       console.error('[COLA] No se pudo actualizar el puesto del aviso:', error?.message || error);
-     }
-   };
-   const timer = setInterval(() => { void actualizar(); }, 1000);
-   timer.unref?.();
-   trabajo.then(() => clearInterval(timer), () => clearInterval(timer));
-   return mensaje;
+   return enviar(crearTexto(trabajo.position || 1));
  };
  
              // 𝙽iveles
@@ -2228,8 +2214,8 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
       const colaStickersUpdate = require('./fuction/sticker/processing-queue.cjs');
       const estadoAntesPausa = colaStickersUpdate.cerrarEntradaColaSticker();
       colaStickersUpdate.pausarColaSticker();
-      const colaActivaTerminada = await colaStickersUpdate.esperarTrabajoActivo(120000);
-      if (!colaActivaTerminada) throw new Error('El trabajo multimedia activo no terminó dentro del tiempo seguro. La actualización se canceló sin interrumpirlo.');
+      const colaActivaTerminada = await colaStickersUpdate.esperarTrabajoActivo(10 * 60 * 1000);
+      if (!colaActivaTerminada) throw new Error('El trabajo multimedia activo no terminó en los 10 minutos de espera. La actualización se canceló sin interrumpirlo.');
       const estadoColaPersistida = colaStickersUpdate.obtenerEstadoCola();
       const resultadoCola = { cancelados: 0, conservados: estadoColaPersistida.enEspera };
       if (estadoColaPersistida.persistentes < estadoColaPersistida.enEspera) throw new Error('Hay trabajos antiguos sin descriptor persistente; se canceló la actualización para no perderlos.');
@@ -3543,6 +3529,8 @@ case 'tomp4': {
   if (tipo === 'tomp3') {
     // Ejecutar fuera del ciclo del mensaje: no entra en la cola universal ni
     // mantiene ocupado el listener mientras descarga, convierte y envía el MP3.
+    try { await enviar('🎵 *EXTRAYENDO AUDIO...*'); }
+    catch (error) { console.error('[TOMP3] No se pudo enviar el aviso inicial:', error?.message || error); }
     setImmediate(() => {
       void convertirYEnviar(opcionesConversion).catch(async error => {
         const mensaje = String(error?.message || error);
@@ -3606,6 +3594,7 @@ case 's2': {
     } catch (error) { console.error('[COLA] No se pudo enviar el aviso de .s2:', error?.message || error); }
     finally { trabajoS2.iniciar?.(); }
     await trabajoS2;
+    await enviar('✅ *STICKER CON SONIDO CREADO*');
 
   } catch (error) {
     console.error('[S2] Error:', error?.stack || error);
@@ -3636,6 +3625,7 @@ case 'sticker':
     try {
       const encmediaa = await procesarStickerImagenDirecto(sock, from, boij2, info, { packname:pack});
       await DLT_FL(encmediaa)
+      await enviar('✅ *STICKER CREADO*');
     } finally {
       owgi = null;
     }
@@ -3648,6 +3638,7 @@ case 'sticker':
       catch (error) { console.error('[COLA] No se pudo enviar el aviso de .s:', error?.message || error); }
       finally { trabajoVideo.iniciar?.(); }
       await trabajoVideo
+      await enviar('✅ *STICKER CREADO*');
     } catch (error) {
       console.error('[S] Error al crear sticker de vídeo:', error?.stack || error)
       const detalle = String(error?.message || error || 'Error desconocido').slice(0, 180)
