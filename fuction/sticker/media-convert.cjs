@@ -413,9 +413,8 @@ async function convertirYEnviar({ tipo, quotedMessage, quotedWAMessage, getFileB
 
 function encolarConversion(opciones) {
   const tipo = opciones.tipo === 'tomp4' ? 'tomp4' : 'tomp3';
-  // Las opciones contienen funciones y objetos de conexión no serializables;
-  // se mantienen en memoria dentro de su cola exclusiva.
-  return cola.encolarTrabajoEnCola(`media-${tipo}`, null, () => convertirYEnviar(opciones), { queueLane: tipo, persist: false });
+  // Las opciones no serializables se mantienen en memoria dentro de la cola universal.
+  return cola.encolarTrabajoEnCola(`media-${tipo}`, null, () => convertirYEnviar(opciones), { persist: false, esperarAviso: opciones.esperarAviso === true });
 }
 
 module.exports = {
