@@ -1131,6 +1131,9 @@ sock.ev.on('group-participants.update', async (anu) => {
     const miembros = listaMiembros.length ? listaMiembros.length + nuevosNoIncluidos : null;
     const miembrosFormato = miembros === null ? null : miembros.toLocaleString('es-VE');
 
+    // Dar tiempo a WhatsApp para reflejar el ingreso antes de publicar la bienvenida.
+    if (accionIngreso) await new Promise(resolve => setTimeout(resolve, 1500));
+
     for (const num of participantes) {
       if (accionIngreso) {
         const welcomeTextPath = './settings/Grupo/Json/welcome-text.json';
