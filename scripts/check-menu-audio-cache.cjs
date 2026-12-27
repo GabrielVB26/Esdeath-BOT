@@ -1,0 +1,14 @@
+'use strict';
+const fs = require('node:fs');
+const assert = require('node:assert/strict');
+const index = fs.readFileSync('index.js', 'utf8');
+const updaterStart = index.indexOf('async function actualizarDesdeGitHub()');
+const updaterEnd = index.indexOf('// Los comandos también pueden escribirse', updaterStart);
+const updater = index.slice(updaterStart, updaterEnd);
+assert(index.includes('lv_0_20261216160135.mp4'), 'El menú debe usar el último vídeo indicado.');
+assert(index.includes("cacheKey: 'menu-audio-v1'"), 'El sticker del menú debe tener caché persistente.');
+assert(index.includes("'settings', 'cache', 'sound-stickers', 'menu-audio-v1'"), 'La caché debe guardarse localmente.');
+assert(updater.includes("'settings/cache'"), 'El actualizador debe preservar la caché local.');
+assert(updater.includes("elemento === 'cache'"), 'La limpieza de settings no debe borrar la caché.');
+assert(fs.readFileSync('.gitignore', 'utf8').includes('settings/cache/'), 'La caché local no debe subirse al repositorio.');
+console.log('OK: sticker sonoro del menú, reutilización por caché y conservación en actualizaciones verificados.');
