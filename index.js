@@ -2595,15 +2595,22 @@ case 'noticias': {
       .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
       .replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
     const limpiarResumen = (resumenOriginal, tituloOriginal) => {
-      let resumen = String(resumenOriginal || '').replace(/\\s+/g, ' ').trim();
-      const titulo = String(tituloOriginal || '').replace(/\\s+/g, ' ').trim();
+      let resumen = String(resumenOriginal || '').replace(/\s+/g, ' ').trim();
+      const titulo = String(tituloOriginal || '').replace(/\s+/g, ' ').trim();
       if (!resumen || !titulo) return resumen;
       const normalizar = texto => texto.toLocaleLowerCase('es')
-        .normalize('NFD').replace(/\\p{Diacritic}/gu, '')
-        .replace(/[^\\p{L}\\p{N}]+/gu, ' ').trim();
+        .normalize('NFD').replace(/\p{Diacritic}/gu, '')
+        .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
       const tituloNormalizado = normalizar(titulo);
       // Google News puede repetir el titular al comienzo de description.
       // Se elimina únicamente la coincidencia inicial, conservando el contenido restante.
+      for (let intento = 0; intento < 3 && resumen; intento++) {
+        if (normalizar(resumen) === tituloNormalizado) return '';
+        if (normalizar(resumen.slice(0, titulo.length)) !== tituloNormalizado) break;
+        resumen = resumen.slice(titulo.length).replace(/^[\s\-–—:|·.]+/, '').trim();
+      }
+      return normalizar(resumen) === tituloNormalizado ? '' : resumen;
+    };
       const escapar = texto => texto.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\    const resultados = [];
     for (const url of feeds) {');
       const patronTitulo = new RegExp('^' + escapar(titulo).replace(/\\s+/g, '\\\\s+') + '(?:\\s*[-–—:|·.]\\s*|\\s+|$)', 'i');
