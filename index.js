@@ -855,6 +855,7 @@ async function startProo() {
         require('./fuction/sticker/video-optimized.js');
         require('./fuction/sticker/sound.js');
         require('./fuction/sticker/rename2.js');
+        require('./fuction/sticker/media-convert.cjs');
         colaPersistente.limpiarTemporalesAbandonados();
         const recuperacion = await colaPersistente.recuperarPendientes({ sock });
         if (recuperacion.recuperados) console.log(`[STICKER-QUEUE] ${recuperacion.recuperados} trabajo(s) pendiente(s) recuperado(s).`);
