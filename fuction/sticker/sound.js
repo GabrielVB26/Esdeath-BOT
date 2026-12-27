@@ -776,7 +776,7 @@ async function encolarStickerConAudio(sock, chatJid, stickerPath, audioMessage, 
   return cola.encolarTrabajoEnCola('sticker-sound', payload, async () => {
     await fs.promises.copyFile(stickerPath, stickerPersistente, fs.constants.COPYFILE_EXCL);
     return ejecutarAudioDesdeMensaje(sock, chatJid, payload, cleanupDir);
-  }, { cleanupDir, id, queueLane: 'audio' });
+  }, { cleanupDir, id, esperarAviso: options.esperarAviso === true });
 }
 function obtenerPesoVideoBytes(videoMessage) {
   try {
@@ -798,12 +798,10 @@ async function encolarStickerConSonido(sock, chatJid, videoMessage, options = {}
   const id = require('crypto').randomUUID();
   const cleanupDir = cola.obtenerDirectorioTrabajo(id);
   const payload = serializar({ chatJid, videoMessage, options, cleanupDir });
-  const peso = obtenerPesoVideoBytes(videoMessage);
-  const queueLane = peso !== null && peso <= MAX_SOUND_BYTES ? 's2-rapida' : 's2-pesada';
   return cola.encolarTrabajoPersistentePorPeso('sticker-sound', payload, async () => {
     const media = await prepararVideoSonido(videoMessage, cleanupDir);
     return crearStickerConSonido(sock, chatJid, media, options);
-  }, { cleanupDir, id, queueLane });
+  }, { cleanupDir, id, esperarAviso: options.esperarAviso === true });
 }
 
 module.exports = { encolarStickerConSonido, encolarStickerConAudio, obtenerEstadoCola, obtenerEstadoColaS2, obtenerPesoVideoBytes, instalarParcheAudio };
