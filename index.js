@@ -3138,26 +3138,25 @@ case 'infobot': case 'ping': case 'pin': {
 let timestamp = speed()
 let latensi = speed() - timestamp
 uptime = process.uptime()
+const horaCaracas = moment.tz('America/Caracas');
+const horaEstado = horaCaracas.format('hh:mm A');
+const fechaEstado = horaCaracas.format('DD/MM/YY');
+const diasActiva = Math.floor(uptime / 86400);
+const horasActiva = Math.floor((uptime % 86400) / 3600);
+const minutosActiva = Math.floor((uptime % 3600) / 60);
+const partesActiva = [];
+if (diasActiva) partesActiva.push(`${diasActiva} d`);
+if (horasActiva) partesActiva.push(`${horasActiva} h`);
+if (minutosActiva || partesActiva.length === 0) partesActiva.push(`${minutosActiva} min`);
+const tiempoActivoEstado = partesActiva.join(', ');
 botinfo = `
-╭─〔 ❄️ *ESTADO DE ESDEATH* 〕
+╭─〔 ❄️ *ESDEATH-BOT* 〕
 │
-│ ⏰ *Hora:*
-│ ${time}
-│
-│ 📅 *Fecha:*
-│ ${data}
-│
-│ 🤖 *Bot:*
-│ Esdeath
-│
-│ ⚡ *Velocidad:*
-│ ${latensi.toLocaleString('es-VE', { minimumFractionDigits: 4, maximumFractionDigits: 4 })} ms
-│
-│ ⏳ *Tiempo activo:*
-│ ${runtime(uptime)}
-│
-│ 💾 *Memoria utilizada:*
-│ ${(process.memoryUsage().heapUsed / 1024 / 1024).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} MB
+│ ⏰ Hora: ${horaEstado}
+│ 📅 Fecha: ${fechaEstado}
+│ ⚡ Velocidad: ${latensi.toLocaleString('es-VE', { minimumFractionDigits: 4, maximumFractionDigits: 4 })} ms
+│ ⏳ Activa: ${tiempoActivoEstado}
+│ 💾 Memoria: ${(process.memoryUsage().heapUsed / 1024 / 1024).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} MB
 │
 ╰─ ❄️ *Lista para ayudarte*
 `
