@@ -69,7 +69,7 @@ function cargarRegistroDelAll(grupo) {
   let registros = [];
   try {
     if (fs.existsSync(archivo)) {
-      registros = fs.readFileSync(archivo, 'utf8').split(/\\r?\\n/)
+      registros = fs.readFileSync(archivo, 'utf8').split(/\\r?\n/)
         .filter(Boolean).map(linea => JSON.parse(linea))
         .filter(registro => registro && registro.id && Array.isArray(registro.identidades));
     }
@@ -113,7 +113,7 @@ function registrarMensajeDelAll(mensaje) {
   };
   try {
     fs.mkdirSync(delAllDir, { recursive: true });
-    fs.appendFileSync(rutaRegistroDelAll(grupo), JSON.stringify(registro) + '\\n');
+    fs.appendFileSync(rutaRegistroDelAll(grupo), JSON.stringify(registro) + '\n');
     registros.push(registro);
   } catch (error) {
     console.log('[DELALL] No se pudo guardar un mensaje:', error?.message || error);
@@ -124,7 +124,7 @@ function guardarRegistroDelAll(grupo, registros) {
   const archivo = rutaRegistroDelAll(grupo);
   fs.mkdirSync(delAllDir, { recursive: true });
   const temporal = archivo + '.tmp';
-  fs.writeFileSync(temporal, registros.map(registro => JSON.stringify(registro)).join('\\n') + (registros.length ? '\\n' : ''));
+  fs.writeFileSync(temporal, registros.map(registro => JSON.stringify(registro)).join('\n') + (registros.length ? '\n' : ''));
   fs.renameSync(temporal, archivo);
   delAllCache.set(grupo, registros);
 }
@@ -1146,9 +1146,9 @@ sock.ev.on('group-participants.update', async (anu) => {
         try { welcomeConfig = JSON.parse(fs.readFileSync(welcomeTextPath, 'utf8')); } catch {}
         const fraseNormas = String(welcomeConfig[anu.id] || '📜 Te invitamos a leer las normas del grupo para mantener una buena convivencia.');
         const lineaMiembros = miembrosFormato
-          ? `\\n\\n❄️ ¡Ahora somos *${miembrosFormato} integrantes*! 💙`
-          : `\\n\\n❄️ ¡Gracias por formar parte del grupo! 💙`;
-        const bienvenida = `❄️ *¡BIENVENIDO/A AL GRUPO!*\\n\\n👤 ¡Hola, @${String(num).split('@')[0]}!\\n\\n💙 Nos alegra tenerte aquí.\\n\\n*${fraseNormas}*${lineaMiembros}`;
+          ? `\n\n❄️ ¡Ahora somos *${miembrosFormato} integrantes*! 💙`
+          : `\n\n❄️ ¡Gracias por formar parte del grupo! 💙`;
+        const bienvenida = `❄️ *¡BIENVENIDO/A AL GRUPO!*\n\n👤 ¡Hola, @${String(num).split('@')[0]}!\n\n💙 Nos alegra tenerte aquí.\n\n*${fraseNormas}*${lineaMiembros}`;
         await sock.sendMessage(anu.id, { text: bienvenida, mentions: [num] });
       }
 
