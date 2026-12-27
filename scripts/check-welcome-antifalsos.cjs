@@ -6,7 +6,7 @@ const source = fs.readFileSync(path.join(__dirname, '..', 'index.js'), 'utf8');
 
 // La deduplicación y el reingreso se prueban con las funciones reales del bot.
 const helperStart = source.indexOf('function registrarBienvenidaUnaVez');
-const helperEnd = source.indexOf('// AntiFalsos y bienvenida', helperStart);
+const helperEnd = source.indexOf('const antifalsosEventosEnCurso = new Map();', helperStart);
 assert.ok(helperStart >= 0 && helperEnd > helperStart, 'No se encontraron los helpers de bienvenida');
 const context = { Map, Date };
 vm.runInNewContext(`${source.slice(helperStart, helperEnd)}; globalThis.api = { registrarBienvenidaUnaVez, limpiarBienvenidaAlSalir };`, context);
@@ -30,8 +30,9 @@ const registros = new Map([['vigente', { expira: 5000 }], ['caducado', { expira:
 cleanContext.clean(registros, 1000);
 assert.deepEqual(Array.from(registros.keys()), ['vigente']);
 
-// La bienvenida debe ser un listener independiente y no esperar AntiFalsos
-// ni una consulta de metadatos para los ingresos.
+// La bienvenida debe ser independiente de AntiFalsos y no esperar metadatos.
+assert.doesNotMatch(source, /filtrarParticipantesVerificados|antifalsosResultadosIngreso/,
+  'No deben quedar helpers ni resultados obsoletos que vinculen bienvenida y AntiFalsos');
 const welcomeStart = source.indexOf("sock.ev.on('group-participants.update', async (anu) => {");
 const welcomeEnd = source.indexOf("\n});", welcomeStart);
 assert.ok(welcomeStart >= 0 && welcomeEnd > welcomeStart, 'No se encontró el listener independiente de bienvenida');
