@@ -1104,18 +1104,8 @@ sock.ev.on('group-participants.update', async (anu) => {
 
   try {
     const accionIngreso = ['add', 'invite', 'join'].includes(accionEvento);
-    let resultadoAntifalsos = null;
-    if (accionIngreso) {
-      if (antifalsosActivo(anu.id)) {
-        // Se espera una sola verificación del evento; no hay rondas de polling.
-        // Si no se puede verificar, se mantiene el comportamiento fail-closed.
-        const tareaAntifalsos = antifalsosResultadosIngreso.get(anu);
-        resultadoAntifalsos = tareaAntifalsos
-          ? await tareaAntifalsos
-          : await procesarIngresoAntifalsos(anu);
-        participantes = filtrarParticipantesVerificados(participantes, resultadoAntifalsos);
-      }
-    }
+    // La bienvenida es independiente de AntiFalsos: todos los ingresos
+    // reciben el saludo, aunque la verificación no pueda completarse.
 
     if (accionIngreso || accionEvento === 'promote') {
       limpiarDeduplicacionIngreso(bienvenidasProcesadas);
@@ -1125,21 +1115,19 @@ sock.ev.on('group-participants.update', async (anu) => {
     }
     if (!participantes.length) return;
 
-    // AntiFalsos ya obtuvo metadatos para su verificación. Reutilizarlos evita
-    // una segunda consulta y reduce la demora antes del mensaje de bienvenida.
-    let metadata = resultadoAntifalsos?.metadata || null;
-    if (!metadata) {
-      const cache = groupMetadataCache.get(anu.id);
-      if (cache?.data && Array.isArray(cache.data.participants) && Date.now() - cache.at < 5 * 60 * 1000) {
-        metadata = cache.data;
-      } else {
-        try {
-          const version = versionMetadatosGrupo(anu.id);
-          metadata = await sock.groupMetadata(anu.id);
-          guardarMetadatosGrupoSiVigentes(anu.id, metadata, version);
-        } catch (metadataError) {
-          console.log('[BIENVENIDA] No se pudieron consultar los metadatos:', metadataError?.message || metadataError);
-        }
+    // La bienvenida obtiene sus propios metadatos, sin esperar ni depender
+    // del resultado de AntiFalsos.
+    let metadata = null;
+    const cache = groupMetadataCache.get(anu.id);
+    if (cache?.data && Array.isArray(cache.data.participants) && Date.now() - cache.at < 5 * 60 * 1000) {
+      metadata = cache.data;
+    } else {
+      try {
+        const version = versionMetadatosGrupo(anu.id);
+        metadata = await sock.groupMetadata(anu.id);
+        guardarMetadatosGrupoSiVigentes(anu.id, metadata, version);
+      } catch (metadataError) {
+        console.log('[BIENVENIDA] No se pudieron consultar los metadatos:', metadataError?.message || metadataError);
       }
     }
     if (accionIngreso && !Array.isArray(metadata?.participants)) {
