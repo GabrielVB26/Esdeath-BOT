@@ -2842,7 +2842,7 @@ case 'del': {
   try {
     await sock.sendMessage(from, { delete: { remoteJid: from, fromMe: mensajePropioDelBot, id: ctx.stanzaId, participant: mensajePropioDelBot ? undefined : (ctx.participant || ctx.participantAlt || undefined) } });
     try {
-      await sock.sendMessage(from, { react: { text: '🗑️', key: info.key } });
+      await sock.sendMessage(from, { react: { text: '☑️', key: info.key } });
     } catch (reactionError) {
       console.log('[DEL] No se pudo reaccionar al comando:', reactionError?.message || reactionError);
     }
