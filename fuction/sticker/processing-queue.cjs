@@ -135,7 +135,8 @@ function agregarTrabajo(tarea, descriptor = null, opciones = {}) {
       return index < 0 ? 1 : index + (activo ? 1 : 0) + 1;
     }
   });
-  promise.iniciar = () => { if (liberarAviso) { const liberar = liberarAviso; liberarAviso = null; liberar(); } };
+  trabajo.liberarAviso = () => { if (liberarAviso) { const liberar = liberarAviso; liberarAviso = null; liberar(); } };
+  promise.iniciar = () => trabajo.liberarAviso?.();
   return promise;
 }
 function encolarProcesamientoSticker(tarea, opciones = {}) { return agregarTrabajo(tarea, null, opciones); }
@@ -194,7 +195,7 @@ function prepararActualizacion() {
     }
     activo.suspenderParaActualizacion = true;
     // Libera el turno si todavía esperaba que se enviara el aviso de posición.
-    activo.iniciar?.();
+    activo.liberarAviso?.();
   }
   escribirEstado();
   return obtenerEstadoCola();
