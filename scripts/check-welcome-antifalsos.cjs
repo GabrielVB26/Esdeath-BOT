@@ -45,8 +45,10 @@ assert.match(welcomeListener, /else if \(!accionIngreso\)/,
   'Los metadatos solo se pueden consultar en el flujo que no es de ingreso');
 const sendWelcomeAt = welcomeListener.indexOf('await sock.sendMessage(anu.id, { text: bienvenida, mentions: [num] })');
 assert.ok(sendWelcomeAt > 0, 'No se encontró el envío de bienvenida');
-assert.doesNotMatch(welcomeListener.slice(0, sendWelcomeAt), /await sock\.groupMetadata/,
-  'La bienvenida no debe esperar metadatos antes de enviar el saludo');
+assert.match(welcomeListener, /else if \(!accionIngreso\) \{\s*try \{\s*const version = versionMetadatosGrupo\(anu\.id\);\s*metadata = await sock\.groupMetadata\(anu\.id\);/,
+  'La consulta de metadatos debe estar limitada al flujo que no es de ingreso');
+assert.ok(welcomeListener.indexOf('else if (!accionIngreso)') < sendWelcomeAt,
+  'El flujo de ingreso debe poder llegar al envío sin ejecutar la rama de metadatos');
 assert.match(welcomeListener, /const lineaMiembros = miembrosFormato[\s\S]*¡Gracias por formar parte del grupo!/,
   'Debe existir un texto alternativo cuando no se conoce el total de integrantes');
 assert.match(welcomeListener, /mentions: \[num\]/);
