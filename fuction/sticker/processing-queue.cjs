@@ -65,10 +65,31 @@ async function ejecutarCola() {
         const resultado = await trabajo.tarea();
         trabajo.resolve?.(resultado);
       } catch (error) {
-        trabajo.reject?.(error);
-        console.error('[STICKER-QUEUE] Trabajo fallido:', error?.message || error);
+        if (!trabajo.suspenderParaActualizacion) {
+          trabajo.reject?.(error);
+          console.error('[STICKER-QUEUE] Trabajo fallido:', error?.message || error);
+        }
       } finally {
-        limpiarTrabajo(trabajo);
+        if (trabajo.suspenderParaActualizacion && trabajo.descriptor) {
+          // El trabajo interrumpido vuelve a la cola persistente; se reintentará
+          // desde su descriptor después de que el bot se reinicie.
+          const handler = recuperadores.get(trabajo.descriptor.type);
+          if (handler) {
+            trabajo.tarea = () => handler(trabajo.descriptor.payload, contexto);
+            trabajo.resolve?.({ suspendido: true });
+            trabajo.reject = null;
+            trabajo.resolve = null;
+            trabajo.esperarAviso = false;
+            trabajo.avisoListo = Promise.resolve();
+            trabajo.suspenderParaActualizacion = false;
+            trabajos.push(trabajo);
+            trabajos.sort((a, b) => (a.queuedAt || 0) - (b.queuedAt || 0));
+          } else {
+            console.error('[STICKER-QUEUE] No existe recuperador para el trabajo interrumpido:', trabajo.descriptor.type);
+          }
+        } else {
+          limpiarTrabajo(trabajo);
+        }
         activo = null;
         for (const resolve of esperasActivo) resolve(true);
         esperasActivo.clear();
@@ -163,6 +184,21 @@ async function recuperarPendientes(nuevoContexto = {}) {
 }
 function cerrarEntradaColaSticker() { aceptando = false; return obtenerEstadoCola(); }
 function pausarColaSticker() { pausada = true; return obtenerEstadoCola(); }
+function prepararActualizacion() {
+  // Bloquea nuevas solicitudes y evita que empiece otro trabajo.
+  aceptando = false;
+  pausada = true;
+  if (activo) {
+    if (!activo.descriptor) {
+      throw new Error('El trabajo multimedia activo no tiene un descriptor recuperable; no se puede interrumpir sin riesgo de perderlo.');
+    }
+    activo.suspenderParaActualizacion = true;
+    // Libera el turno si todavía esperaba que se enviara el aviso de posición.
+    activo.iniciar?.();
+  }
+  escribirEstado();
+  return obtenerEstadoCola();
+}
 function reanudarColaSticker() { aceptando = true; pausada = false; void ejecutarCola(); return obtenerEstadoCola(); }
 function esperarConjunto(set, condicionCumplida, timeoutMs) {
   if (condicionCumplida()) return Promise.resolve(true);
@@ -209,4 +245,4 @@ function limpiarTemporalesAbandonados() {
   return eliminados;
 }
 
-module.exports = { serializarPayload, encolarProcesamientoSticker, encolarTrabajoPersistente, encolarTrabajoPersistentePorPeso, encolarTrabajoEnCola, encolarTrabajoImagenPersistente, registrarRecuperador, establecerContexto, recuperarPendientes, obtenerDirectorioTrabajo, limpiarTemporalesAbandonados, obtenerEstadoCola, comprobarMemoria, cerrarEntradaColaSticker, pausarColaSticker, reanudarColaSticker, esperarColaInactiva, esperarTrabajoActivo };
+module.exports = { serializarPayload, encolarProcesamientoSticker, encolarTrabajoPersistente, encolarTrabajoPersistentePorPeso, encolarTrabajoEnCola, encolarTrabajoImagenPersistente, registrarRecuperador, establecerContexto, recuperarPendientes, obtenerDirectorioTrabajo, limpiarTemporalesAbandonados, obtenerEstadoCola, comprobarMemoria, cerrarEntradaColaSticker, pausarColaSticker, prepararActualizacion, reanudarColaSticker, esperarColaInactiva, esperarTrabajoActivo };
