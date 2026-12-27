@@ -966,11 +966,7 @@ async function startProo() {
     
                // 𝙲𝙾𝙽𝙴𝚇𝙸𝙾𝙽 
         // 𝙱𝙸𝙴𝙽𝚅𝙴𝙽𝙸𝙳𝙰 𝚈 𝙳𝙴𝚂𝙿𝙴𝙳𝙸𝙳𝙰 
-// Helpers puros para asegurar que solo los ingresos verificados reciban bienvenida.
-function filtrarParticipantesVerificados(participantes, resultado) {
-  return (participantes || []).filter(jid => resultado?.estados?.get(jid) === 'permitido');
-}
-
+// Helpers para deduplicar bienvenidas y permitir saludos en cada reingreso.
 function registrarBienvenidaUnaVez(mapa, clave, ahora = Date.now(), ventana = 30 * 1000) {
   const registro = mapa.get(clave);
   const expira = typeof registro === 'number' ? registro : registro?.expira;
@@ -992,9 +988,7 @@ function limpiarBienvenidaAlSalir(mapa, grupo, participantes) {
   }
 }
 
-// AntiFalsos y bienvenida comparten una decisión por ingreso. Si el filtro
-// está activo y no puede verificar a alguien, la bienvenida queda en espera.
-const antifalsosResultadosIngreso = new WeakMap();
+// AntiFalsos mantiene su deduplicación independiente de la bienvenida.
 const antifalsosEventosEnCurso = new Map();
 const bienvenidasProcesadas = new Map();
 const VENTANA_DEDUPLICACION_INGRESO = 30 * 1000;
@@ -1076,7 +1070,6 @@ sock.ev.on('group-participants.update', (anu) => {
   const clave = claveEventoIngreso(anu);
   const existente = antifalsosEventosEnCurso.get(clave);
   if (existente && existente.expira > Date.now()) {
-    antifalsosResultadosIngreso.set(anu, existente.promesa);
     return existente.promesa;
   }
   const promesa = procesarIngresoAntifalsos(anu);
@@ -1084,7 +1077,6 @@ sock.ev.on('group-participants.update', (anu) => {
     promesa,
     expira: Date.now() + VENTANA_DEDUPLICACION_INGRESO
   });
-  antifalsosResultadosIngreso.set(anu, promesa);
   // Arrancar el temporizador después de verificar al nuevo integrante para
   // evitar que la ronda general compita con la comprobación inmediata.
   void promesa.finally(() => asegurarAntiFalsosProgramado(anu.id)).catch(() => {});
