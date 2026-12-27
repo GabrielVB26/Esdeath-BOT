@@ -2277,7 +2277,7 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
       await esperar(3000);
 
       // Mostrar la etapa de aplicación durante 4 segundos antes de modificar archivos.
-      await editarMensajeCarga('⚙️ *Actualizando el bot...*\n\nEsto puede tardar unos momentos.');
+      await editarMensajeCarga('⚙️ *Actualizando el bot...*\n\nEsto puede tardar unos segundos.');
       await esperar(4000);
 
       // Copia de seguridad del código y datos locales antes de reemplazar archivos.
@@ -2322,7 +2322,7 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
         chat: from,
         createdAt: new Date().toISOString(),
         expiresAt: Date.now() + 24 * 60 * 60 * 1000,
-        text: '✅ *¡Actualización completada!*\n\n🟢 El bot está conectado y funcionando.'
+        text: '❄️ *¡Actualización completada!*\n\n⚔️ Esdeath-BOT está actualizada.'
       }), 'utf8');
       // Confirmar la instalación y dejar tiempo para leer el resultado.
       await editarMensajeCarga('📥 *¡Actualización instalada correctamente!*');
