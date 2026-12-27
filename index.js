@@ -1618,7 +1618,7 @@ function DLT_FL(file) {
     }
     
  const enviar = (texto, opciones = {}) => {
- sock.sendMessage(from, { text: texto, ...opciones }, { quoted: info })
+ return sock.sendMessage(from, { text: texto, ...opciones }, { quoted: info })
  }
  
              // 𝙽iveles
@@ -3458,8 +3458,8 @@ case 'audio': {
       quoted: info, seconds: 32, packname
     });
     const posicion = trabajoAudio.position || 1;
-    if (posicion > 1) void enviar(`🎵 *Creando sticker con sonido... (Puesto ${formatoNumeroVE(posicion, 0)})*`);
-    else void enviar('🎵 *Creando sticker con sonido...*');
+    if (posicion > 1) await enviar(`🎵 *Creando sticker con sonido... (Puesto ${formatoNumeroVE(posicion, 0)})*`);
+    else await enviar('🎵 *Creando sticker con sonido...*');
     await trabajoAudio;
     if (selected.timer) clearTimeout(selected.timer);
     selections.delete(selectionKey);
@@ -3520,8 +3520,8 @@ case 'tomp4': {
   try {
     const trabajoConversion = encolarConversion({ tipo, quotedMessage: mensajeCompleto, quotedWAMessage, getFileBuffer, baileys: { proto, downloadMediaMessage }, sock, chatJid: from, quoted: info });
     const posicion = trabajoConversion.position || 1;
-    if (posicion > 1) void enviar(`❄️ *${tipo === 'tomp4' ? 'Convirtiendo sticker...' : 'Extrayendo audio...'} (Puesto ${formatoNumeroVE(posicion, 0)})*`);
-    else void enviar(tipo === 'tomp4' ? '❄️ *Convirtiendo sticker...*' : '❄️ *Extrayendo audio...*');
+    if (posicion > 1) await enviar(`❄️ *${tipo === 'tomp4' ? 'Convirtiendo sticker...' : 'Extrayendo audio...'} (Puesto ${formatoNumeroVE(posicion, 0)})*`);
+    else await enviar(tipo === 'tomp4' ? '❄️ *Convirtiendo sticker...*' : '❄️ *Extrayendo audio...*');
     await trabajoConversion;
   } catch (error) {
     const mensaje = String(error?.message || error);
