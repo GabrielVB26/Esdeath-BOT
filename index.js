@@ -828,12 +828,12 @@ async function startProo() {
           const aviso = JSON.parse(fs.readFileSync(avisoReinicioPath, 'utf8'));
           if (aviso?.expiresAt && Date.now() > aviso.expiresAt) {
             fs.rmSync(avisoReinicioPath, { force: true });
-          } else if (aviso?.chat && aviso?.text && aviso?.messageKey) {
+          } else if (aviso?.chat && aviso?.text) {
             // Reintentar la edición del mensaje original tras estabilizar WhatsApp.
             let editado = false;
             for (let intento = 1; intento <= 3 && !editado; intento++) {
               try {
-                await sock.sendMessage(aviso.chat, { text: aviso.text, edit: aviso.messageKey });
+                await sock.sendMessage(aviso.chat, { text: aviso.text });
                 editado = true;
               } catch (errorEnvio) {
                 if (intento === 3) throw errorEnvio;
@@ -2319,20 +2319,16 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
         chat: from,
         createdAt: new Date().toISOString(),
         expiresAt: Date.now() + 24 * 60 * 60 * 1000,
-        messageKey: mensajeCarga.key,
         text: '✅ *¡Actualización completada!*\n\n🟢 El bot está conectado y funcionando.'
       }), 'utf8');
       // Confirmar la instalación y dejar tiempo para leer el resultado.
       await editarMensajeCarga('📥 *¡Actualización instalada correctamente!*');
       await esperar(3000);
 
-      // Reutilizar la misma barra de progreso durante 5 segundos antes del reinicio.
-      textoCargaActual = '♻️ *Reiniciando el bot...*';
-      frameCarga = 0;
-      await editarMensajeCarga(textoCarga());
-      animacionTimer = setInterval(() => { frameCarga++; void editarCarga(); }, 850);
-      await esperar(5000);
+      // Detener y quitar la animación antes del reinicio real.
+      // La confirmación de funcionamiento llegará en un mensaje nuevo al reconectar.
       await detenerAnimacionCarga();
+      await editarMensajeCarga('♻️ *Reiniciando el bot...* ☑️');
 
       // El destino de la confirmación final queda guardado antes de reiniciar.
       // El proceso nuevo la enviará en este mismo grupo tras reconectar WhatsApp.
@@ -2400,7 +2396,7 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
         const textoError = resultadoReinicio.uncertain
           ? '⚠️ Actualización aplicada correctamente.\n\n❌ No se pudo confirmar el reinicio del servidor.\n\n📋 Motivo: ' + detalle + '\n\nComprueba el estado del bot antes de reiniciarlo manualmente.'
           : '⚠️ Actualización aplicada correctamente.\n\n❌ El servidor no pudo reiniciar el bot.\n\n📋 Motivo: ' + detalle + '\n\nReinicia el bot manualmente desde el panel.';
-        try { await sock.sendMessage(from, { text: textoError, edit: mensajeCarga.key }); } catch (errorEdicion) { console.error('[UPDATE] No se pudo editar el resultado del reinicio:', errorEdicion?.message || errorEdicion); }
+        try { await sock.sendMessage(from, { text: textoError }); } catch (errorEdicion) { console.error('[UPDATE] No se pudo enviar el resultado del reinicio:', errorEdicion?.message || errorEdicion); }
       } else if (resultadoReinicio.pending) {
         const desbloquearActualizacion = setTimeout(() => {
           globalThis.__ESDEATH_UPDATE_IN_PROGRESS = false;
