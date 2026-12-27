@@ -237,11 +237,12 @@ async function encolarStickerVideo(sock, chatJid, videoMessage, options = {}) {
   const id = require('crypto').randomUUID();
   const cleanupDir = cola.obtenerDirectorioTrabajo(id);
   const inputPath = path.join(cleanupDir, 'video.mp4');
-  const payload = serializar({ chatJid, videoMessage, inputPath, options });
+  const { esperarAviso = false, ...opcionesSticker } = options;
+  const payload = serializar({ chatJid, videoMessage, inputPath, options: opcionesSticker });
   return cola.encolarTrabajoPersistentePorPeso('sticker-video', payload, async () => {
     const persisted = await prepararVideo(videoMessage, inputPath);
-    return crearSticker(sock, chatJid, persisted, options);
-  }, { id, cleanupDir, esperarAviso: options.esperarAviso === true });
+    return crearSticker(sock, chatJid, persisted, opcionesSticker);
+  }, { id, cleanupDir, esperarAviso });
 }
 
 module.exports = { encolarStickerVideo };
