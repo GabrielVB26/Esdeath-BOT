@@ -238,14 +238,10 @@ async function encolarStickerVideo(sock, chatJid, videoMessage, options = {}) {
   const cleanupDir = cola.obtenerDirectorioTrabajo(id);
   const inputPath = path.join(cleanupDir, 'video.mp4');
   const payload = serializar({ chatJid, videoMessage, inputPath, options });
-  const pesoRaw = videoMessage?.fileLength;
-  const peso = pesoRaw && typeof pesoRaw.toNumber === 'function' ? pesoRaw.toNumber() : Number(pesoRaw);
-  const pesoConocido = Number.isFinite(peso) && peso >= 0;
-  const queueLane = pesoConocido && peso <= 1024 * 1024 ? 's2-rapida' : 's2-pesada';
   return cola.encolarTrabajoPersistentePorPeso('sticker-video', payload, async () => {
     const persisted = await prepararVideo(videoMessage, inputPath);
     return crearSticker(sock, chatJid, persisted, options);
-  }, { id, cleanupDir, queueLane });
+  }, { id, cleanupDir, esperarAviso: options.esperarAviso === true });
 }
 
 module.exports = { encolarStickerVideo };
