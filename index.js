@@ -2208,25 +2208,28 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
       inicioBusqueda = Date.now();
       animacionTimer = setInterval(() => { frameCarga++; void editarCarga(); }, 850);
 
-      // Modo de mantenimiento: se impide iniciar nuevos trabajos y se deja
-      // terminar el trabajo multimedia activo antes de reemplazar el código.
+      // Modo de mantenimiento prioritario: detener el trabajo activo, conservar
+      // su descriptor junto con los pendientes y reservar el proceso para actualizar.
       const colaStickersUpdate = require('./fuction/sticker/processing-queue.cjs');
-      const estadoAntesPausa = colaStickersUpdate.cerrarEntradaColaSticker();
-      colaStickersUpdate.pausarColaSticker();
-      const colaActivaTerminada = await colaStickersUpdate.esperarTrabajoActivo(10 * 60 * 1000);
-      if (!colaActivaTerminada) throw new Error('El trabajo multimedia activo no terminó en los 10 minutos de espera. La actualización se canceló sin interrumpirlo.');
+      const estadoColaInicial = colaStickersUpdate.prepararActualizacion();
       const estadoColaPersistida = colaStickersUpdate.obtenerEstadoCola();
-      const resultadoCola = { cancelados: 0, conservados: estadoColaPersistida.enEspera };
-      if (estadoColaPersistida.persistentes < estadoColaPersistida.enEspera) throw new Error('Hay trabajos antiguos sin descriptor persistente; se canceló la actualización para no perderlos.');
-      // El trabajo activo ya terminó; cerrar cualquier FFmpeg/FFprobe
-      // residual antes de reemplazar código. Los pendientes siguen guardados en disco.
+      if (estadoColaPersistida.persistentes < estadoColaPersistida.enEspera + (estadoColaPersistida.procesando ? 1 : 0)) {
+        throw new Error('Hay trabajos multimedia sin descriptor recuperable; se canceló la actualización para no perder solicitudes.');
+      }
+      // Detener FFmpeg/FFprobe del trabajo activo. La cola lo conserva y lo
+      // reintentará después del reinicio mediante su recuperador persistente.
       const registroProcesos = require('./fuction/sticker/process-registry.cjs');
       const procesosMultimediaAntes = registroProcesos.obtenerCantidadProcesosActivos();
       const resultadoCierreProcesos = procesosMultimediaAntes
-        ? await registroProcesos.cancelarProcesosActivos({ gracefulMs: 1500, forceMs: 3000 })
+        ? await registroProcesos.cancelarProcesosActivos({ gracefulMs: 300, forceMs: 1200 })
         : { cancelados: 0, restantes: 0 };
       const procesosMultimediaCancelados = resultadoCierreProcesos.cancelados;
       if (resultadoCierreProcesos.restantes) throw new Error('Quedaron procesos multimedia activos; se canceló la actualización para no reemplazar archivos mientras siguen abiertos.');
+      const trabajoActivoDetenido = await colaStickersUpdate.esperarTrabajoActivo(30000);
+      if (!trabajoActivoDetenido) throw new Error('El trabajo multimedia no pudo detenerse de forma segura; la actualización se canceló y las solicitudes permanecen guardadas.');
+      const estadoColaPersistidaFinal = colaStickersUpdate.obtenerEstadoCola();
+      const resultadoCola = { cancelados: estadoColaInicial.procesando ? 1 : 0, conservados: estadoColaPersistidaFinal.enEspera };
+      if (estadoColaPersistidaFinal.persistentes < estadoColaPersistidaFinal.enEspera) throw new Error('Hay trabajos pendientes sin descriptor persistente; se canceló la actualización para no perderlos.');
       for (const timer of antifalsosTimers.values()) clearInterval(timer);
       antifalsosTimers.clear();
       if (globalThis.__ESDEATH_STICKER_AUDIO_SELECTIONS instanceof Map) {
