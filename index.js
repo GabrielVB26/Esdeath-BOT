@@ -3528,7 +3528,7 @@ case 'tomp4': {
   if (tipo === 'tomp3') {
     // Ejecutar fuera del ciclo del mensaje: no entra en la cola universal ni
     // mantiene ocupado el listener mientras descarga, convierte y envía el MP3.
-    try { await enviar('❄️ *EXTRAYENDO AUDIO...*'); }
+    try { await enviar('❄️ *Extrayendo audio...*'); }
     catch (error) { console.error('[TOMP3] No se pudo enviar el aviso inicial:', error?.message || error); }
     setImmediate(() => {
       void convertirYEnviar(opcionesConversion).catch(async error => {
