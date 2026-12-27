@@ -2076,7 +2076,7 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
     let mensajeCarga = null;
     let frameCarga = 0;
     let editandoCarga = false;
-    let textoCargaActual = '🔎 *Buscando nuevas actualizaciones...*';
+    let textoCargaActual = '🔎 *BUSCANDO NUEVAS ACTUALIZACIONES*';
     let inicioBusqueda = 0;
     const inicioComprobacion = Date.now();
     const esperar = (ms) => new Promise(resolve => setTimeout(resolve, ms));
@@ -2267,17 +2267,17 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
       try { local = fs.readFileSync(path.join(cwd, '.esdeath-update-commit'), 'utf8').trim(); } catch {}
       if (local && local === remoto) {
         await esperarMinimoAnimacion();
-        await editarMensajeCarga('☑️ *¡Todo está actualizado!*\n\nYa tienes la versión más reciente del bot.');
+        await editarMensajeCarga('☑️ *TODO ESTÁ ACTUALIZADO*\n\nYa tienes la versión más reciente del bot.');
         await esperar(5000);
         return;
       }
 
       await esperarMinimoAnimacion();
-      await editarMensajeCarga('📦 *¡Hay una nueva actualización!*\n\nEstoy preparando los cambios...');
+      await editarMensajeCarga('📦 *HAY UNA NUEVA ACTUALIZACIÓN*\n\nEstoy preparando los cambios...');
       await esperar(3000);
 
       // Mostrar la etapa de aplicación durante 4 segundos antes de modificar archivos.
-      await editarMensajeCarga('⚙️ *Actualizando el bot...*\n\nEsto puede tardar unos segundos.');
+      await editarMensajeCarga('⚙️ *ACTUALIZANDO EL BOT*\n\nEsto puede tardar unos segundos.');
       await esperar(4000);
 
       // Copia de seguridad del código y datos locales antes de reemplazar archivos.
@@ -2325,13 +2325,13 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
         text: '❄️ *ACTUALIZACIÓN COMPLETA*\n\n⚔️ Esdeath-BOT lista.'
       }), 'utf8');
       // Confirmar la instalación y dejar tiempo para leer el resultado.
-      await editarMensajeCarga('📥 *¡Actualización instalada correctamente!*');
+      await editarMensajeCarga('📥 *ACTUALIZACIÓN INSTALADA CORRECTAMENTE*');
       await esperar(3000);
 
       // Detener y quitar la animación antes del reinicio real.
       // La confirmación de funcionamiento llegará en un mensaje nuevo al reconectar.
       await detenerAnimacionCarga();
-      await editarMensajeCarga('♻️ *Reiniciando el bot...* ☑️');
+      await editarMensajeCarga('♻️ *REINICIANDO EL BOT*');
 
       // El destino de la confirmación final queda guardado antes de reiniciar.
       // El proceso nuevo la enviará en este mismo grupo tras reconectar WhatsApp.
@@ -2355,7 +2355,7 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
       if (!reinicioProgramado) {
         try { fs.rmSync(path.join(cwd, '.esdeath-restart-notice.json'), { force: true }); } catch {}
       }
-      let errorText = '❌ No se pudo completar la actualización.\n\n📋 Motivo: ' + (e?.message || 'Error desconocido.');
+      let errorText = '❌ *NO SE PUDO COMPLETAR LA ACTUALIZACIÓN*\n\n📋 Motivo: ' + (e?.message || 'Error desconocido.');
       if (recuperacionExitosa) {
         errorText += '\n\n✅ Se restauró la versión anterior. El bot continuará funcionando con ella.';
       } else if (recuperacionIntentada) {
