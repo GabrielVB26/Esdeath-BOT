@@ -233,7 +233,7 @@ cola.registrarRecuperador('sticker-video', async (payload, contexto) => {
   const persisted = payload.videoMessage?.__localPath ? payload.videoMessage : await prepararVideo(payload.videoMessage, payload.inputPath);
   return crearSticker(contexto.sock, payload.chatJid, persisted, payload.options || {});
 });
-async function encolarStickerVideo(sock, chatJid, videoMessage, options = {}) {
+function encolarStickerVideo(sock, chatJid, videoMessage, options = {}) {
   const id = require('crypto').randomUUID();
   const cleanupDir = cola.obtenerDirectorioTrabajo(id);
   const inputPath = path.join(cleanupDir, 'video.mp4');
