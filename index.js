@@ -1041,8 +1041,8 @@ async function procesarIngresoAntifalsos(anu) {
     if (rechazados.length && antifalsosActivo(anu.id)) {
       try {
         await sock.groupParticipantsUpdate(anu.id, rechazados, 'remove');
-        // Aunque la API no confirme cada expulsión, nunca se da bienvenida a
-        // un número ya clasificado como no permitido.
+        // La bienvenida se gestiona en un listener independiente;
+        // AntiFalsos solo aplica la expulsión y envía este aviso.
         for (const jid of rechazados) {
           try { await sock.sendMessage(anu.id, { text: '🚫 Número no permitido en este grupo.' }); }
           catch (sendError) { console.log('[ANTIFALSOS] No se pudo enviar el aviso:', sendError?.message || sendError); }
