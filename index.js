@@ -3383,7 +3383,7 @@ case 'toimg': {
       const buff = await getFileBuffer(stickerCitado, 'sticker', 5 * 1024 * 1024);
       await sock.sendMessage(from, { image: buff, caption: '🖼️ *Imagen convertida*' }, { quoted: info });
     }, { esperarAviso: true });
-    try { await enviarAvisoCola(trabajoImagen, posicion => `🖼️ *Convirtiendo sticker a imagen...${posicion > 1 ? ` (Puesto ${formatoNumeroVE(posicion, 0)})` : ''}*`); }
+    try { await enviarAvisoCola(trabajoImagen, posicion => `🖼️ *Convirtiendo sticker a imagen...*${posicion > 1 ? `\n(Puesto ${formatoNumeroVE(posicion, 0)})` : ''}`); }
     catch (error) { console.error('[COLA] No se pudo enviar el aviso de .toimg:', error?.message || error); }
     finally { trabajoImagen.iniciar?.(); }
     await trabajoImagen;
@@ -3459,7 +3459,7 @@ case 'audio': {
       quoted: info, seconds: 32, packname, esperarAviso: true
     });
     try {
-      await enviarAvisoCola(trabajoAudio, posicion => `🎵 *Creando sticker con sonido...${posicion > 1 ? ` (Puesto ${formatoNumeroVE(posicion, 0)})` : ''}*`);
+      await enviarAvisoCola(trabajoAudio, posicion => `🎵 *Creando sticker con sonido...*${posicion > 1 ? `\n(Puesto ${formatoNumeroVE(posicion, 0)})` : ''}`);
     } catch (error) { console.error('[COLA] No se pudo enviar el aviso de .audio:', error?.message || error); }
     finally { trabajoAudio.iniciar?.(); }
     await trabajoAudio;
@@ -3543,7 +3543,7 @@ case 'tomp4': {
   try {
     const trabajoConversion = encolarConversion({ ...opcionesConversion, esperarAviso: true });
     try {
-      await enviarAvisoCola(trabajoConversion, posicion => `🎬 *Convirtiendo a vídeo...${posicion > 1 ? ` (Puesto ${formatoNumeroVE(posicion, 0)})` : ''}*`);
+      await enviarAvisoCola(trabajoConversion, posicion => `🎬 *Convirtiendo a vídeo...*${posicion > 1 ? `\n(Puesto ${formatoNumeroVE(posicion, 0)})` : ''}`);
     } catch (error) { console.error('[COLA] No se pudo enviar el aviso de .tomp4:', error?.message || error); }
     finally { trabajoConversion.iniciar?.(); }
     await trabajoConversion;
@@ -3585,11 +3585,10 @@ case 's2': {
       quoted: info, seconds: Math.max(1, Number(video.seconds) || 32), packname: pack, esperarAviso: true
     });
     try {
-      await enviarAvisoCola(trabajoS2, posicion => `🎵 *Creando sticker con sonido...${posicion > 1 ? ` (Puesto ${formatoNumeroVE(posicion, 0)})` : ''}*`);
+      await enviarAvisoCola(trabajoS2, posicion => `🎵 *Creando sticker con sonido...*${posicion > 1 ? `\n(Puesto ${formatoNumeroVE(posicion, 0)})` : ''}`);
     } catch (error) { console.error('[COLA] No se pudo enviar el aviso de .s2:', error?.message || error); }
     finally { trabajoS2.iniciar?.(); }
     await trabajoS2;
-    await enviar('🎵 *Sticker con sonido creado*');
 
   } catch (error) {
     console.error('[S2] Error:', error?.stack || error);
@@ -3630,11 +3629,10 @@ case 'sticker':
     try {
       const { encolarStickerVideo } = require('./fuction/sticker/video-optimized')
       const trabajoVideo = encolarStickerVideo(sock, from, boij, { quoted: info, packname: pack, esperarAviso: true });
-      try { await enviarAvisoCola(trabajoVideo, posicion => `❄️ *Creando sticker...${posicion > 1 ? ` (Puesto ${formatoNumeroVE(posicion, 0)})` : ''}*`); }
+      try { await enviarAvisoCola(trabajoVideo, posicion => `❄️ *Creando sticker...*${posicion > 1 ? `\n(Puesto ${formatoNumeroVE(posicion, 0)})` : ''}`); }
       catch (error) { console.error('[COLA] No se pudo enviar el aviso de .s:', error?.message || error); }
       finally { trabajoVideo.iniciar?.(); }
       await trabajoVideo
-      await enviar('✅ *STICKER CREADO*');
     } catch (error) {
       console.error('[S] Error al crear sticker de vídeo:', error?.stack || error)
       const detalle = String(error?.message || error || 'Error desconocido').slice(0, 180)
