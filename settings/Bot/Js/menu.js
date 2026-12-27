@@ -22,6 +22,7 @@ const Menu = () => `❄️ *ESDEATH-BOT*
 │ *ban* - expulsa
 │ *banall* - vacía grupo
 │ *del* - borra mensajes
+│ *delall* - limpiar mensajes
 │ *abrir* - abre grupo
 │ *cerrar* - cierra grupo
 │ *advertir* - da aviso
