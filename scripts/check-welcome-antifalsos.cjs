@@ -43,6 +43,7 @@ assert.doesNotMatch(welcomeListener, /antifalsosResultadosIngreso|procesarIngres
   'La bienvenida no debe consultar ni esperar el resultado de AntiFalsos');
 assert.match(welcomeListener, /else if \(!accionIngreso\)/,
   'Los metadatos solo se pueden consultar en el flujo que no es de ingreso');
+assert.match(welcomeListener, /if \(accionIngreso\) await new Promise\(resolve => setTimeout\(resolve, 1500\)\)/, 'La bienvenida debe esperar brevemente tras el evento de ingreso');
 const sendTitleAt = welcomeListener.indexOf('await sock.sendMessage(anu.id, { text: tituloBienvenida })');
 const sendWelcomeAt = welcomeListener.indexOf('await sock.sendMessage(anu.id, { text: bienvenida, mentions: [num] })');
 assert.ok(sendTitleAt > 0 && sendWelcomeAt > sendTitleAt, 'El título debe enviarse en un mensaje separado antes del contenido');
