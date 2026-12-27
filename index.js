@@ -2696,7 +2696,6 @@ case 'noticias': {
       ].filter(Boolean).join('\n');
     });
     const mensaje = `📰 *ESDEATH-BOT | NOTICIAS*
-🇻🇪 *Venezuela y el mundo*
 📅 ${fechaEdicion.charAt(0).toLocaleUpperCase('es') + fechaEdicion.slice(1)}
 
 ${bloques.join('\n\n')}
