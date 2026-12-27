@@ -58,7 +58,7 @@ async function ejecutarCola() {
       activo = trabajo;
       escribirEstado();
       try {
-        if (pausada) { trabajos.unshift(trabajo); activo = null; escribirEstado(); break; }
+        if (pausada) { trabajo.suspenderParaActualizacion = false; trabajos.unshift(trabajo); activo = null; escribirEstado(); break; }
         // La tarea incluye conversión y envío a WhatsApp; el turno no se libera antes.
         // La barrera garantiza que el aviso de cola se haya intentado enviar antes del procesamiento.
         if (trabajo.esperarAviso) await trabajo.avisoListo;
