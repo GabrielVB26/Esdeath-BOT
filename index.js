@@ -3401,7 +3401,7 @@ case 'saudio': {
   const ctx = info.message?.extendedTextMessage?.contextInfo;
   const stickerMsg = ctx?.quotedMessage?.stickerMessage;
   if (!stickerMsg) {
-    return enviar('⚠️ Responde a un sticker con `.saudio` para seleccionarlo. Después, responde al audio con `.audio` para añadirlo.');
+    return enviar('⚠️ Responde a un sticker con `.saudio` para seleccionarlo.');
   }
   const selectionKey = `${from}:${sender}`;
   const selections = globalThis.__ESDEATH_STICKER_AUDIO_SELECTIONS;
@@ -3423,11 +3423,11 @@ case 'saudio': {
     }, 10 * 60 * 1000);
     timer.unref?.();
     selections.set(selectionKey, { path: stickerPath, timer, createdAt: Date.now() });
-    return enviar('✅ Sticker seleccionado. Ahora responde a una nota de voz o archivo de audio con `.audio`. Tienes 10 minutos para hacerlo.');
+    return enviar('✅ Ahora responde a un audio o nota de voz con `.audio` para añadirlo al sticker.');
   } catch (error) {
     if (stickerPath) { try { fs.rmSync(path.dirname(stickerPath), { recursive: true, force: true }); } catch {} }
     console.error('[SAUDIO/SELECCION]', error?.stack || error);
-    return enviar('❌ No se pudo seleccionar el sticker. Inténtalo nuevamente con `.saudio`.');
+    return enviar('❌ No se pudo seleccionar el sticker. Inténtalo nuevamente.');
   }
 }
 break;
@@ -3439,7 +3439,7 @@ case 'audio': {
   const documentName = String(ctx?.quotedMessage?.documentMessage?.fileName || '').toLowerCase();
   const documentIsAudio = documentMime.startsWith('audio/') || /\.(mp3|m4a|aac|ogg|opus|wav|flac|amr)$/i.test(documentName);
   if (!ctx?.quotedMessage?.audioMessage && !(ctx?.quotedMessage?.documentMessage && documentIsAudio)) {
-    return enviar('⚠️ Responde a una nota de voz o archivo de audio con `.audio`.');
+    return enviar('⚠️ Responde a un audio o nota de voz con `.audio`.');
   }
   const selectionKey = `${from}:${sender}`;
   const selections = globalThis.__ESDEATH_STICKER_AUDIO_SELECTIONS;
@@ -3448,7 +3448,7 @@ case 'audio': {
     if (selected?.timer) clearTimeout(selected.timer);
     if (selected?.path) { try { fs.rmSync(path.dirname(selected.path), { recursive: true, force: true }); } catch {} }
     selections.delete(selectionKey);
-    return enviar('⚠️ Primero selecciona un sticker respondiendo a él con `.saudio`.');
+    return enviar('⚠️ Primero selecciona un sticker con `.saudio`.');
   }
 
   const { encolarStickerConAudio, obtenerEstadoCola } = require('./fuction/sticker/sound');
@@ -3473,7 +3473,7 @@ case 'audio': {
   } catch (error) {
     console.error('[AUDIO]', error?.stack || error);
     if (/supera el límite final de 1 MB|supera el tamaño disponible|no se pudo reducir el sticker al límite/i.test(String(error?.message || ''))) {
-      return enviar('❌ No se pudo crear el sticker porque supera el límite final de 1 MB.');
+      return enviar('❌ El sticker supera el límite de 1 MB.');
     }
     return enviar('❌ No se pudo añadir el audio al sticker. Inténtalo nuevamente.');
   } finally {
