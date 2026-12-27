@@ -2589,14 +2589,19 @@ case 'noticias': {
       'https://news.google.com/rss/search?q=Venezuela+cuando:1d&hl=es-419&gl=VE&ceid=VE:es-419',
       'https://news.google.com/rss?hl=es-419&gl=US&ceid=US:es-419'
     ];
-    const decodificar = texto => String(texto || '')
-      .replace(/<!\[CDATA\[|\]\]>/g, '')
-      .replace(/&nbsp;|&#160;/gi, ' ')
-      .replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
-      .replace(/&lt;/g, '<').replace(/&gt;/g, '>')
-      .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
-      .replace(/&#x([\da-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
-      .replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+    const decodificar = texto => {
+      let limpio = String(texto || '').replace(/<!\\[CDATA\\[|\\]\\]>/g, '');
+      for (let i = 0; i < 3; i++) {
+        limpio = limpio
+          .replace(/&nbsp;|&#160;|&#x0*a0;/gi, '  ')
+          .replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'")
+          .replace(/&lt;/gi, '<').replace(/&gt;/gi, '>')
+          .replace(/&#(\\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+          .replace(/&#x([\\da-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+          .replace(/&amp;/gi, '&');
+      }
+      return limpio.replace(/<[^>]*>/g, ' ').replace(/[\\t\\r\\n]+/g, ' ').trim();
+    };
     const normalizarTexto = texto => String(texto || '').toLocaleLowerCase('es')
       .normalize('NFD').replace(/\p{Diacritic}/gu, '')
       .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
@@ -2610,12 +2615,18 @@ case 'noticias': {
       return original.slice(buscado.length).replace(/^[\s\-–—:|·.,;]+/, '').trim();
     };
     const limpiarResumen = (resumenOriginal, tituloOriginal, fuenteOriginal) => {
-      let resumen = String(resumenOriginal || '').replace(/\s+/g, ' ').trim();
+      // Google Noticias puede concatenar varios resultados dentro de una descripción.
+      // Los dobles espacios de &nbsp;&nbsp; separan esos fragmentos.
+      const partes = String(resumenOriginal || '').split(/\\s{2,}/).map(x => x.trim()).filter(Boolean);
+      let resumen = partes[0] || '';
       resumen = quitarPrefijo(resumen, tituloOriginal);
       resumen = quitarPrefijo(resumen, fuenteOriginal);
-      resumen = resumen.replace(/\s+/g, ' ').trim();
-      resumen = resumen.replace(/\s+ver más títulos y perspectivas en google noticias\.?$/i, '').trim();
-      if (!resumen || normalizarTexto(resumen) === normalizarTexto(tituloOriginal)) return '';
+      resumen = resumen.replace(/\\s+/g, ' ').trim();
+      resumen = resumen.replace(/ver más títulos y perspectivas en google noticias\\.?$/i, '').trim();
+      const normalizado = normalizarTexto(resumen);
+      if (!resumen || normalizado === normalizarTexto(tituloOriginal) ||
+          normalizado === normalizarTexto(fuenteOriginal) ||
+          normalizado.startsWith(normalizarTexto(fuenteOriginal) + ' ')) return '';
       return resumen;
     };
     const limpiarTitular = (tituloOriginal, fuenteOriginal) => {
@@ -2680,8 +2691,8 @@ case 'noticias': {
       const fuentes = [...x.fuentes].slice(0, 2).join(' · ');
       return [
         `*${String(i + 1).padStart(2, '0')} · ${titulo}*`,
-        resumen ? `📝 ${resumen}` : '',
-        `_🗞️ ${fuentes}_`
+        resumen ? `\n📝 ${resumen}` : '',
+        `\n_🗞️ ${fuentes}_`
       ].filter(Boolean).join('\n');
     });
     const mensaje = `📰 *ESDEATH-BOT | NOTICIAS*
