@@ -768,7 +768,7 @@ cola.registrarRecuperador('sticker-sound', async (payload, contexto) => {
     ? payload.videoMessage : await prepararVideoSonido(payload.videoMessage, payload.cleanupDir);
   return crearStickerConSonido(contexto.sock, payload.chatJid, media, payload.options || {});
 });
-async function encolarStickerConAudio(sock, chatJid, stickerPath, audioMessage, audioType, options = {}) {
+function encolarStickerConAudio(sock, chatJid, stickerPath, audioMessage, audioType, options = {}) {
   const id = require('crypto').randomUUID();
   const cleanupDir = cola.obtenerDirectorioTrabajo(id);
   const stickerPersistente = path.join(cleanupDir, 'sticker.webp');
@@ -795,7 +795,7 @@ function obtenerEstadoColaS2(videoMessage) {
     ? { enEspera: estado.s2RapidaEnEspera, procesando: estado.s2RapidaActiva, peso, cola: 'rapida' }
     : { enEspera: estado.s2PesadaEnEspera, procesando: estado.s2PesadaActiva, peso, cola: 'pesada' };
 }
-async function encolarStickerConSonido(sock, chatJid, videoMessage, options = {}) {
+function encolarStickerConSonido(sock, chatJid, videoMessage, options = {}) {
   const id = require('crypto').randomUUID();
   const cleanupDir = cola.obtenerDirectorioTrabajo(id);
   const { esperarAviso = false, ...opcionesSticker } = options;
