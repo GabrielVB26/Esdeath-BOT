@@ -821,7 +821,7 @@ async function startProo() {
         console.log('[ANTIFALSOS] No se pudieron cargar todos los grupos al conectar:', error?.message || error);
       }
 
-      // Aviso posterior al reinicio: se consume únicamente tras reconectar.
+      // Confirmación final: se envía como mensaje nuevo al recuperar la conexión.
       const avisoReinicioPath = path.join(process.cwd(), '.esdeath-restart-notice.json');
       try {
         if (fs.existsSync(avisoReinicioPath)) {
@@ -829,18 +829,17 @@ async function startProo() {
           if (aviso?.expiresAt && Date.now() > aviso.expiresAt) {
             fs.rmSync(avisoReinicioPath, { force: true });
           } else if (aviso?.chat && aviso?.text) {
-            // Reintentar la edición del mensaje original tras estabilizar WhatsApp.
-            let editado = false;
-            for (let intento = 1; intento <= 3 && !editado; intento++) {
+            let enviado = false;
+            for (let intento = 1; intento <= 3 && !enviado; intento++) {
               try {
                 await sock.sendMessage(aviso.chat, { text: aviso.text });
-                editado = true;
+                enviado = true;
               } catch (errorEnvio) {
                 if (intento === 3) throw errorEnvio;
                 await new Promise(resolve => setTimeout(resolve, 2000));
               }
             }
-            if (editado) fs.rmSync(avisoReinicioPath, { force: true });
+            if (enviado) fs.rmSync(avisoReinicioPath, { force: true });
           } else {
             fs.rmSync(avisoReinicioPath, { force: true });
           }
@@ -2928,14 +2927,12 @@ break;
 
 case 'reiniciar': {
   if (!isOwner) return enviar(respuesta.miowner);
-  // Guardar la clave del mensaje para editarlo cuando WhatsApp confirme la reconexión.
-  const mensajeReinicio = await sock.sendMessage(from, { text: '❄️ *Por órdenes del creador, voy a reiniciar mi presencia...*' }, { quoted: info });
-  console.log('[REINICIO] Solicitud del creador.');
+  await sock.sendMessage(from, { text: '❄️ *Voy a reiniciar el bot...*' }, { quoted: info });
+  console.log('[REINICIO] Solicitud recibida.');
 
   const avisoReinicioPath = path.join(process.cwd(), '.esdeath-restart-notice.json');
   fs.writeFileSync(avisoReinicioPath, JSON.stringify({
     chat: from,
-    messageKey: mensajeReinicio.key,
     createdAt: new Date().toISOString(),
     expiresAt: Date.now() + 24 * 60 * 60 * 1000,
     text: '❄️ *ESDEATH-BOT*\n\n✅ ¡Bot reiniciado correctamente!\n🧊 Conexión restablecida.'
@@ -2945,10 +2942,7 @@ case 'reiniciar': {
   if (!resultadoReinicio.ok) {
     if (!resultadoReinicio.keepNotice) fs.rmSync(avisoReinicioPath, { force: true });
     console.error('[REINICIO] No se pudo completar la solicitud:', resultadoReinicio.error || 'Error desconocido');
-    return sock.sendMessage(from, { text: '⚠️ *NO SE PUDO SOLICITAR EL REINICIO*\n\n' + (resultadoReinicio.error || 'Error desconocido') + '\n\nEl bot permanece encendido. Puedes reiniciarlo desde el panel.', edit: mensajeReinicio.key });
-  }
-  if (resultadoReinicio.pending) {
-    return sock.sendMessage(from, { text: '⏳ *REINICIO SOLICITADO*\n\nBot-Hosting aceptó la solicitud. Esperando que WhatsApp confirme la reconexión...', edit: mensajeReinicio.key });
+    return sock.sendMessage(from, { text: '⚠️ *NO SE PUDO SOLICITAR EL REINICIO*\n\n' + (resultadoReinicio.error || 'Error desconocido') + '\n\nEl bot permanece encendido. Puedes reiniciarlo desde el panel.' });
   }
   return;
 }
