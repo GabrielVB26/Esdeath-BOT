@@ -2611,16 +2611,6 @@ case 'noticias': {
       }
       return normalizar(resumen) === tituloNormalizado ? '' : resumen;
     };
-      const escapar = texto => texto.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\    const resultados = [];
-    for (const url of feeds) {');
-      const patronTitulo = new RegExp('^' + escapar(titulo).replace(/\\s+/g, '\\\\s+') + '(?:\\s*[-–—:|·.]\\s*|\\s+|$)', 'i');
-      for (let intento = 0; intento < 3 && resumen; intento++) {
-        if (normalizar(resumen) === tituloNormalizado) return '';
-        if (!patronTitulo.test(resumen)) break;
-        resumen = resumen.replace(patronTitulo, '').trim();
-      }
-      return normalizar(resumen) === tituloNormalizado ? '' : resumen;
-    };
     const resultados = [];
     for (const url of feeds) {
       const r = await fetch(url, { signal: AbortSignal.timeout(12000), headers: { 'User-Agent': 'Esdeath-BOT/1.0' } });
