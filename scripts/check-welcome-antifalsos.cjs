@@ -4,20 +4,13 @@ const path = require('node:path');
 const vm = require('node:vm');
 const source = fs.readFileSync(path.join(__dirname, '..', 'index.js'), 'utf8');
 
-const start = source.indexOf('function filtrarParticipantesVerificados');
-const end = source.indexOf('// AntiFalsos y bienvenida comparten', start);
-assert.ok(start >= 0 && end > start, 'No se encontraron los helpers de bienvenida/AntiFalsos');
+// La deduplicación y el reingreso se prueban con las funciones reales del bot.
+const helperStart = source.indexOf('function registrarBienvenidaUnaVez');
+const helperEnd = source.indexOf('// AntiFalsos y bienvenida', helperStart);
+assert.ok(helperStart >= 0 && helperEnd > helperStart, 'No se encontraron los helpers de bienvenida');
 const context = { Map, Date };
-vm.runInNewContext(`${source.slice(start, end)}; globalThis.api = { filtrarParticipantesVerificados, registrarBienvenidaUnaVez, limpiarBienvenidaAlSalir };`, context);
-const { filtrarParticipantesVerificados, registrarBienvenidaUnaVez, limpiarBienvenidaAlSalir } = context.api;
-
-const estados = new Map([
-  ['permitido@s.whatsapp.net', 'permitido'],
-  ['rechazado@s.whatsapp.net', 'no_permitido'],
-  ['desconocido@lid', 'sin_verificar']
-]);
-assert.deepEqual(Array.from(filtrarParticipantesVerificados([...estados.keys()], { activo: true, estados })), ['permitido@s.whatsapp.net']);
-assert.deepEqual(Array.from(filtrarParticipantesVerificados(['sin-registro@lid'], { activo: true, estados: new Map() })), []);
+vm.runInNewContext(`${source.slice(helperStart, helperEnd)}; globalThis.api = { registrarBienvenidaUnaVez, limpiarBienvenidaAlSalir };`, context);
+const { registrarBienvenidaUnaVez, limpiarBienvenidaAlSalir } = context.api;
 
 const dedupe = new Map();
 assert.equal(registrarBienvenidaUnaVez(dedupe, 'grupo|ingreso|usuario', 1000, 30000), true);
@@ -37,8 +30,38 @@ const registros = new Map([['vigente', { expira: 5000 }], ['caducado', { expira:
 cleanContext.clean(registros, 1000);
 assert.deepEqual(Array.from(registros.keys()), ['vigente']);
 
-// Verificación aislada del prefijo nigeriano: se rechaza por código de país
-// incluso si el parser no puede validar el resto del número.
+// La bienvenida debe ser un listener independiente y no esperar AntiFalsos
+// ni una consulta de metadatos para los ingresos.
+const welcomeStart = source.indexOf("sock.ev.on('group-participants.update', async (anu) => {");
+const welcomeEnd = source.indexOf("\n});", welcomeStart);
+assert.ok(welcomeStart >= 0 && welcomeEnd > welcomeStart, 'No se encontró el listener independiente de bienvenida');
+const welcomeListener = source.slice(welcomeStart, welcomeEnd);
+assert.match(welcomeListener, /const accionIngreso = \['add', 'invite', 'join'\]/);
+assert.match(welcomeListener, /registrarBienvenidaUnaVez\(bienvenidasProcesadas/);
+assert.doesNotMatch(welcomeListener, /antifalsosResultadosIngreso|procesarIngresoAntifalsos/,
+  'La bienvenida no debe consultar ni esperar el resultado de AntiFalsos');
+assert.match(welcomeListener, /else if \(!accionIngreso\)/,
+  'Los metadatos solo se pueden consultar en el flujo que no es de ingreso');
+const sendWelcomeAt = welcomeListener.indexOf('await sock.sendMessage(anu.id, { text: bienvenida, mentions: [num] })');
+assert.ok(sendWelcomeAt > 0, 'No se encontró el envío de bienvenida');
+assert.doesNotMatch(welcomeListener.slice(0, sendWelcomeAt), /await sock\.groupMetadata/,
+  'La bienvenida no debe esperar metadatos antes de enviar el saludo');
+assert.match(welcomeListener, /const lineaMiembros = miembrosFormato[\s\S]*¡Gracias por formar parte del grupo!/,
+  'Debe existir un texto alternativo cuando no se conoce el total de integrantes');
+assert.match(welcomeListener, /mentions: \[num\]/);
+assert.match(welcomeListener, /limpiarBienvenidaAlSalir\(bienvenidasProcesadas, anu\.id, participantes\)/);
+assert.doesNotMatch(welcomeListener, /image: \{ url: getBotImage\(\) \},\s*caption: bienvenida/);
+
+// AntiFalsos conserva su listener y su procesamiento separados.
+const antiStart = source.indexOf("sock.ev.on('group-participants.update', (anu) => {");
+const antiEnd = source.indexOf("\n});", antiStart);
+assert.ok(antiStart >= 0 && antiEnd > antiStart, 'No se encontró el listener de AntiFalsos');
+const antiListener = source.slice(antiStart, antiEnd);
+assert.match(antiListener, /procesarIngresoAntifalsos\(anu\)/);
+assert.match(antiListener, /antifalsosEventosEnCurso/);
+assert.match(source, /async function procesarIngresoAntifalsos\(anu\)/);
+assert.match(source, /sock\.groupParticipantsUpdate\(anu\.id, rechazados, 'remove'\)/);
+
 const estadoStart = source.indexOf('function estadoAntifalsosParticipante(');
 const estadoEnd = source.indexOf('\nfunction esParticipanteAntifalso', estadoStart);
 assert.ok(estadoStart >= 0 && estadoEnd > estadoStart);
@@ -60,20 +83,16 @@ assert.match(source, /return cfg\.groups\?\.\[grupo\] !== false/,
   'AntiFalsos debe estar activo por defecto y desactivarse solo con false explícito');
 assert.match(source, /60 \* 60 \* 1000/, 'Debe existir una ronda automática cada hora');
 const programador = source.slice(source.indexOf('function asegurarAntiFalsosProgramado'), source.indexOf('function detenerAntiFalsosProgramado'));
-assert.doesNotMatch(programador.slice(0, programador.indexOf('const timer')), /ejecutarRondaAntiFalsos/, 'No debe escanear los grupos al iniciar el temporizador');
+assert.doesNotMatch(programador.slice(0, programador.indexOf('const timer')), /ejecutarRondaAntiFalsos/,
+  'No debe escanear los grupos al iniciar el temporizador');
 assert.match(source, /void promesa\.finally\(\(\) => asegurarAntiFalsosProgramado\(anu\.id\)\)/,
   'La programación debe iniciar después de la comprobación inmediata del nuevo ingreso');
 assert.match(source, /const region = parsed\?\.regionCode;[\s\S]*?if \(!ANTIFALSOS_PAISES_PERMITIDOS\.has\(String\(region\)\.toUpperCase\(\)\)\) return 'no_permitido'/,
   'Debe rechazar países no permitidos aunque el número no pase la validación local completa');
-assert.match(source, /const bienvenida = `❄️ \*¡BIENVENIDO\/A AL GRUPO!\*/);
-assert.doesNotMatch(source, /image: \{ url: getBotImage\(\) \},\s*caption: bienvenida/);
-assert.match(source, /mentions: \[num\]/);
-assert.match(source, /await sock\.sendMessage\(anu\.id, \{ text: bienvenida, mentions: \[num\] \}\)/);
-assert.match(source, /limpiarBienvenidaAlSalir\(bienvenidasProcesadas, anu\.id, participantes\)/);
 
 const linkStart = source.indexOf("case 'link': case 'enlace': {");
 const linkEnd = source.indexOf("case 'update':", linkStart);
 const linkCase = source.slice(linkStart, linkEnd);
 assert.doesNotMatch(linkCase, /isGroupAdmins/);
 assert.match(linkCase, /if \(!isBotGroupAdmins\)/);
-console.log('OK: AntiFalsos por defecto, rondas cada hora, ingreso inmediato, +234 por región y bienvenida solo texto verificados.');
+console.log('OK: bienvenida independiente e inmediata, deduplicación, reingreso y AntiFalsos independiente verificados.');
