@@ -3526,7 +3526,7 @@ case 'tomp4': {
     : null;
   const quotedWAMessage = mensajeOriginalEnCache || quotedWAMessageFallback;
   const uso = {
-    tomp3: '❄️ Responde a un vídeo o sticker con sonido para extraer su audio.',
+    tomp3: '❄️ Envía un vídeo o responde a un vídeo o sticker con sonido para extraer su audio.',
     tomp4: '❄️ Responde a un sticker animado con `.tomp4`.'
   };
   if (!mensajeObjetivo) return enviar(uso[tipo]);
@@ -3548,7 +3548,7 @@ case 'tomp4': {
         const mensaje = String(error?.message || error);
         console.error('[TOMP3]', error?.stack || error);
         let aviso = '❄️ No se pudo extraer el audio. Inténtalo nuevamente.';
-        if (mensaje === 'NO_VIDEO' || mensaje === 'NO_STICKER') aviso = uso.tomp3;
+        if (mensaje === 'NO_VIDEO' || mensaje === 'NO_STICKER' || mensaje === 'NO_VIDEO_OR_STICKER' || mensaje === 'NO_QUOTED_MESSAGE_KEY') aviso = uso.tomp3;
         else if (mensaje === 'NO_AUDIO' || mensaje === 'NO_AUDIO_TRACK') aviso = '❄️ No se encontró audio en el contenido.';
         try { await sock.sendMessage(from, { text: aviso }, { quoted: info }); }
         catch (envioError) { console.error('[TOMP3] No se pudo enviar el aviso de error:', envioError?.message || envioError); }
