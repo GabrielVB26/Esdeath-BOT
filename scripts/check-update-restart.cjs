@@ -70,7 +70,7 @@ if (!termuxCode.includes("env.TERMUX_VERSION") ||
     !termuxCode.includes('process.argv.slice(1)')) {
   throw new Error('El reinicio directo de Termux debe detectar su entorno y reemplazar el mismo proceso mediante execve.');
 }
-if (!/^>=22\\./.test(packageJson.engines?.node || '')) {
+if (!String(packageJson.engines?.node || '').startsWith('>=22.')) {
   throw new Error('La versión mínima de Node.js debe estar declarada para incluir el soporte requerido por execve.');
 }
 
