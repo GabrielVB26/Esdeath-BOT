@@ -2985,9 +2985,9 @@ case 'tag': {
     try { miembrosTag = (await sock.groupMetadata(from)).participants || []; }
     catch { return enviar('⚠️ No pude obtener la lista de miembros del grupo.'); }
   }
-  const mencionesTag = [...new Set(miembrosTag.flatMap(p =>
-    [p?.id,p?.lid,p?.phoneNumber].filter(j => typeof j==='string' && j.includes('@'))
-  ))];
+  const mencionesTag = [...new Set(miembrosTag
+    .map(p => p?.id || p?.lid || p?.phoneNumber)
+    .filter(j => typeof j === 'string' && j.includes('@')) )];
   if (!mencionesTag.length) return enviar('⚠️ No pude obtener las menciones del grupo.');
   const contextInfoTag={mentionedJid:mencionesTag};
   const ctxTag=info?.message?.extendedTextMessage?.contextInfo
