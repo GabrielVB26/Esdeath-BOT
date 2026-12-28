@@ -497,7 +497,6 @@ async function sincronizarMapaIdentidades(sock, identidades = [], participantes 
 function esCreadorIdentidad(...identidades) {
   return identidadesCoinciden(identidades, [owner]);
 }
-
 function identidadesPropiasBot(sock) {
   const me = sock?.__esdeathCreds?.me || {};
   return [...new Set([
@@ -997,8 +996,7 @@ function limpiarDeduplicacionIngreso(mapa, ahora = Date.now()) {
   for (const [clave, registro] of mapa) {
     const expira = typeof registro === 'number' ? registro : registro?.expira;
     if (!Number.isFinite(expira) || expira <= ahora) mapa.delete(clave);
-  }
-}
+  }}
 
 function normalizarParticipantesEvento(anu) {
   return [...new Set((anu?.participants || []).map(p => typeof p === 'string' ? p : (p?.id || p?.lid || p?.phoneNumber)).filter(Boolean))];
@@ -1497,8 +1495,7 @@ if (isGroup) {
   for (const identity of [info.key.participantAlt, info.key.participantPn, info.key.participantLid]) {
     if (!miembroActual && identity) miembroActual = obtenerMiembroPorIdentidad(groupMembers, identity);
   }
-  if (!miembroActual) {
-    try {
+  if (!miembroActual) {    try {
       const cacheVersion = versionMetadatosGrupo(from);
       const fresh = await sock.groupMetadata(from);
       if (fresh?.participants?.length) {
@@ -1997,8 +1994,7 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
 
 //mensaje grupo
 if (!isCmd && isGroup) console.log( '\n  ╔─━━━━━', color(' CHAT 「 BOT 」','blue'), '━━━━━─╗','\n',
-color(' GRUPO :','blue'),color(groupName,'cyan'),'\n',
-color(' NOMBRE :','blue'),color(pushname,'cyan'),'\n',
+color(' GRUPO :','blue'),color(groupName,'cyan'),'\n',color(' NOMBRE :','blue'),color(pushname,'cyan'),'\n',
 color(' MENSAJE :','blue'),color(budy,'cyan'),'\n',
 color(' HORA :','blue'),color(hora,'cyan'),'\n',
 color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━━━━━ '),color ('【✔】 ','blue'), '━━━━━━━━━─╝')
@@ -2498,7 +2494,6 @@ case 'opinar': {
 Comparte tus ideas, sugerencias, comentarios o reporta errores aquí:
 
 https://whispermeter.com/feedback/5JZU4AOE67
-
 ❤️ ¡Tu opinión nos ayuda a mejorar!`);
 }
 break;
@@ -2997,8 +2992,7 @@ case 'tag': {
   if (q.trim()) {
     await sock.sendMessage(from,{text:q.trim(),contextInfo:contextInfoTag});
     return;
-  }
-  if (!quotedTag) return enviar('❄️ Usa .tag texto o responde a un mensaje.');
+  }  if (!quotedTag) return enviar('❄️ Usa .tag texto o responde a un mensaje.');
   const unwrapTag=message=>{
     let m=message;
     while(m&&(m.ephemeralMessage?.message||m.viewOnceMessage?.message||m.viewOnceMessageV2?.message||m.viewOnceMessageV2Extension?.message)){
@@ -3497,8 +3491,7 @@ case 'banall': {
     groupMetadata = metadataActual;
     groupMembers = participantesActuales;
     await sincronizarMapaIdentidades(sock, [...identidadesPropiasBot(sock), owner], participantesActuales);
-  } catch (e) {
-    console.log('[BANALL] No se pudieron actualizar los participantes:', e?.message || e);
+  } catch (e) {    console.log('[BANALL] No se pudieron actualizar los participantes:', e?.message || e);
     return enviar('⚠️ No pude consultar los participantes actuales. No se realizó ningún cambio.');
   }
 
@@ -3824,7 +3817,7 @@ case 's2': {
     if (/matches no streams|does not contain any stream|stream map .*matches no streams|no contiene paquetes con duración válida/i.test(detalle)) {
       await enviar('⚠️ *EL VÍDEO NO TIENE SONIDO*\n\nResponde a un vídeo con audio para poder crear el sticker.');
     } else {
-      await enviar(`⚠️ *NO SE PUDO CREAR EL STICKER CON SONIDO*\n\n${detalle.slice(0, 220)}\n\nComprueba que el vídeo tenga audio y vuelve a intentarlo.`);
+      await enviar('⚠️ *NO SE PUDO CREAR EL STICKER CON SONIDO*\n\nNo fue posible procesar el vídeo. Comprueba que tenga audio y vuelve a intentarlo.');
     }
   }
 }
@@ -3863,10 +3856,7 @@ case 'sticker':
       await trabajoVideo
     } catch (error) {
       console.error('[S] Error al crear sticker de vídeo:', error?.stack || error)
-      const detalle = String(error?.message || error || 'Error desconocido').slice(0, 180)
-      await enviar(`⚠️ No pude crear el sticker de vídeo.
-
-${detalle}`)
+      await enviar('⚠️ *NO SE PUDO CREAR EL STICKER*\n\nNo fue posible procesar la imagen o el vídeo. Inténtalo nuevamente.')
     }
     
   } else {
