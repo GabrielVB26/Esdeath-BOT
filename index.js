@@ -3097,15 +3097,15 @@ case 'help': {
     // Sticker sonoro fijo del menú: se descarga/procesa una vez y se reutiliza
     // desde settings/cache incluso después de reiniciar el bot.
     try {
-      const cacheDir = path.join(process.cwd(), 'settings', 'cache', 'sound-stickers', 'menu-audio-v2');
+      const cacheDir = path.join(process.cwd(), 'settings', 'cache', 'sound-stickers', 'menu-audio-v3');
       const cacheCompleta = ['sticker.webp', 'audio.ogg', 'meta.json'].every(nombre => fs.existsSync(path.join(cacheDir, nombre)));
       const sourceDir = path.join(process.cwd(), 'settings', 'cache');
-      const sourcePath = path.join(sourceDir, 'menu-audio-source-v2.mp4');
+      const sourcePath = path.join(sourceDir, 'menu-audio-source-v3.mp4');
       if (!cacheCompleta && !fs.existsSync(sourcePath)) {
         if (!globalThis.__ESDEATH_MENU_AUDIO_DOWNLOAD) {
           globalThis.__ESDEATH_MENU_AUDIO_DOWNLOAD = (async () => {
             fs.mkdirSync(sourceDir, { recursive: true });
-            const response = await fetch('https://cdn.rapidfile.cc/8VBvbFqXZI/lv_0_20261228143657.mp4', {
+            const response = await fetch('https://cdn.rapidfile.cc/8wcYQX7u7M/lv_0_20261228183555.mp4', {
               signal: AbortSignal.timeout(90000), headers: { 'User-Agent': 'Esdeath-BOT' }
             });
             if (!response.ok || !response.body) throw new Error(`No se pudo descargar el vídeo del menú (HTTP ${response.status}).`);
@@ -3127,7 +3127,7 @@ case 'help': {
       await encolarStickerConSonido(sock, from, { __localPath: sourcePath, seconds: 32 }, {
         quoted: info,
         seconds: 32,
-        cacheKey: 'menu-audio-v2',
+        cacheKey: 'menu-audio-v3',
         packname: `❄️ Esdeath-BOT\n👤 Solicitado por: ${String(pushname || nome || senderNumber || 'Usuario').replace(/[\r\n]+/g, ' ').trim().slice(0, 60)}`
       });
     } catch (audioMenuError) {
