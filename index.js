@@ -2314,10 +2314,27 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
       }
       // Clon superficial del repositorio oficial: reduce transferencia y evita
       // cargar el historial completo. Git escribe directamente en disco.
-      await ejecutarComando('git', ['clone', '--depth', '1', '--branch', 'main',
-        'https://github.com/GabrielVB26/Esdeath-BOT.git', checkoutDir], {
-        cwd: tempRoot, timeout: 180000
-      });
+      // Reintentar una vez ante cortes transitorios de red o respuestas
+      // interrumpidas de GitHub. Cada intento usa un directorio limpio.
+      let errorDescarga = null;
+      for (let intentoDescarga = 1; intentoDescarga <= 2; intentoDescarga++) {
+        try {
+          fs.rmSync(checkoutDir, { recursive: true, force: true });
+          await ejecutarComando('git', ['clone', '--depth', '1', '--branch', 'main',
+            'https://github.com/GabrielVB26/Esdeath-BOT.git', checkoutDir], {
+            cwd: tempRoot, timeout: 180000
+          });
+          errorDescarga = null;
+          break;
+        } catch (errorGit) {
+          errorDescarga = errorGit;
+          console.error(`[UPDATE] Falló la descarga de GitHub (intento ${intentoDescarga}/2):`, errorGit?.message || errorGit);
+          if (intentoDescarga < 2) await esperar(2500);
+        }
+      }
+      if (errorDescarga) {
+        throw new Error(`No se pudo descargar el repositorio desde GitHub después de 2 intentos: ${errorDescarga.message || errorDescarga}`);
+      }
       const remotoResultado = await ejecutarComando('git', ['rev-parse', 'HEAD'], {
         cwd: checkoutDir, timeout: 15000
       });
