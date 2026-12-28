@@ -15,6 +15,46 @@ if (!source.includes(importLine)) {
   source = source.replace(anchor, `${anchor}\n${importLine}`);
 }
 
+
+ // Evitar confirmar la versión antes de que el nuevo proceso recupere WhatsApp.
+ const markerWrite = "      fs.writeFileSync(path.join(cwd, '.esdeath-update-commit'), remoto + '\\n', 'utf8');";
+ const pendingWrite = "      fs.writeFileSync(path.join(cwd, '.esdeath-update-pending-commit'), remoto + '\\n', 'utf8');";
+ if (source.includes(markerWrite)) source = source.replace(markerWrite, pendingWrite);
+ else if (!source.includes("'.esdeath-update-pending-commit'), remoto")) {
+   throw new Error('No encontré la escritura del identificador de versión para convertirla en pendiente.');
+ }
+ source = source.replace(
+   "'README.md', '.esdeath-update-commit', '.esdeath-restart-notice.json'",
+   "'README.md', '.esdeath-update-commit', '.esdeath-update-pending-commit', '.esdeath-restart-notice.json'"
+ );
+ source = source.replace(
+   "nombre === '.esdeath-update-commit' || nombre === '.esdeath-restart-notice.json'",
+   "nombre === '.esdeath-update-commit' || nombre === '.esdeath-update-pending-commit' || nombre === '.esdeath-restart-notice.json'"
+ );
+ const openAnchor = '    } else if (connection === "open") {';
+ const promotion = `
+      // Confirmar la versión instalada únicamente tras recuperar WhatsApp.
+      const marcadorPendientePath = path.join(process.cwd(), '.esdeath-update-pending-commit');
+      try {
+        if (fs.existsSync(marcadorPendientePath)) {
+          const commitPendiente = fs.readFileSync(marcadorPendientePath, 'utf8').trim();
+          if (/^[a-f0-9]{40}$/i.test(commitPendiente)) {
+            fs.writeFileSync(path.join(process.cwd(), '.esdeath-update-commit'), commitPendiente + '\\n', 'utf8');
+            fs.rmSync(marcadorPendientePath, { force: true });
+            console.log('[UPDATE] Versión confirmada después de reconectar WhatsApp:', commitPendiente);
+          } else {
+            console.error('[UPDATE] El identificador pendiente no es válido; se conserva para diagnóstico.');
+          }
+        }
+      } catch (errorMarcador) {
+        console.error('[UPDATE] No se pudo confirmar la versión después de reconectar:', errorMarcador?.message || errorMarcador);
+      }
+`;
+ if (!source.includes('const marcadorPendientePath')) {
+   if (!source.includes(openAnchor)) throw new Error('No encontré connection=open para confirmar la versión.');
+   source = source.replace(openAnchor, openAnchor + promotion);
+ }
+
 const noticeBlock = /      try \{\n        if \(fs\.existsSync\(avisoReinicioPath\)\) \{[\s\S]*?\n      \} catch \(avisoError\) \{/;
 const retryNoticeBlock = `      try {
         if (fs.existsSync(avisoReinicioPath)) {
