@@ -3022,7 +3022,7 @@ case 'tag': {
     const payloadTag={[mediaTypeTag]:mediaBufferTag,contextInfo:contextInfoTag};
     if(mediaTypeTag==='video'){payloadTag.gifPlayback=Boolean(mediaTag.gifPlayback);if(mediaTag.caption)payloadTag.caption=mediaTag.caption;}
     if(mediaTypeTag==='image'&&mediaTag.caption)payloadTag.caption=mediaTag.caption;
-    if(mediaTypeTag==='audio')payloadTag.ptt=Boolean(mediaTag.ptt);
+    if(mediaTypeTag==='audio'){payloadTag.ptt=Boolean(mediaTag.ptt);payloadTag.mimetype=mediaTag.mimetype||'audio/mpeg';}
     if(mediaTypeTag==='document'){payloadTag.mimetype=mediaTag.mimetype;payloadTag.fileName=mediaTag.fileName||'archivo';}
     await sock.sendMessage(from,payloadTag);
   }catch(errorTag){
