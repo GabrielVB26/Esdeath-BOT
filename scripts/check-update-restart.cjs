@@ -40,7 +40,7 @@ if (!restartManager.includes("data.state !== 'running'") || !restartManager.incl
 if (!restartAdapter.includes("'.esdeath-update-pending-commit'), remoto")) {
   throw new Error('.update no debe confirmar el commit remoto antes de reiniciar.');
 }
-if (!restartAdapter.includes('const marcadorPendientePath') || !restartAdapter.includes("connection === \\"open\\"")) {
+if (!restartAdapter.includes('const marcadorPendientePath') || !restartAdapter.includes('connection === "open"')) {
   throw new Error('La versión pendiente debe confirmarse solo después de reconectar WhatsApp.');
 }
 if (!restartAdapter.includes("'.esdeath-update-pending-commit'")) {
