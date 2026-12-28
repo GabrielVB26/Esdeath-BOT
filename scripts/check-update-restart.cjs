@@ -47,4 +47,38 @@ if (!restartAdapter.includes("'.esdeath-update-pending-commit'")) {
   throw new Error('El archivo de versión pendiente debe conservarse durante el reemplazo de archivos.');
 }
 
-console.log('OK: .update reintenta descargas y verifica que Bot-Hosting deje el despliegue en ejecución.');
+
+const packageJson = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+const startScript = fs.readFileSync(path.join(root, 'start.sh'), 'utf8');
+
+// Bot-Hosting: la API debe tener prioridad y nunca debe intentar execve local.
+const hostingBranch = restartManager.indexOf('if (esBotHosting)');
+const supervisorBranch = restartManager.indexOf("if (env.ESDEATH_SUPERVISOR === '1')");
+const termuxBranch = restartManager.indexOf('const esTermux = Boolean(');
+if (hostingBranch < 0 || supervisorBranch < 0 || termuxBranch < 0 ||
+    !(hostingBranch < supervisorBranch && supervisorBranch < termuxBranch)) {
+  throw new Error('El enrutamiento de reinicio debe priorizar Bot-Hosting, luego el supervisor y finalmente Termux directo.');
+}
+
+// Termux directo: reemplazar el proceso actual conserva la terminal y evita
+// dejar procesos huérfanos. El runtime declarado debe incluir execve.
+const termuxCode = restartManager.slice(termuxBranch);
+if (!termuxCode.includes("env.TERMUX_VERSION") ||
+    !termuxCode.includes("env.PREFIX || '').includes('/com.termux/')") ||
+    !termuxCode.includes('typeof process.execve !== \'function\'') ||
+    !termuxCode.includes('process.execve(process.execPath, argumentos, { ...env })') ||
+    !termuxCode.includes('process.argv.slice(1)')) {
+  throw new Error('El reinicio directo de Termux debe detectar su entorno y reemplazar el mismo proceso mediante execve.');
+}
+if (!/^>=22\\./.test(packageJson.engines?.node || '')) {
+  throw new Error('La versión mínima de Node.js debe estar declarada para incluir el soporte requerido por execve.');
+}
+
+// Si se inicia con start.sh, el supervisor debe reiniciar al recibir código 0.
+if (!startScript.includes('export ESDEATH_SUPERVISOR=1') ||
+    !startScript.includes('node index.js') ||
+    !startScript.includes('if [ "$code" -eq 0 ]')) {
+  throw new Error('El modo start.sh debe activar el supervisor y reiniciar tras una salida controlada.');
+}
+
+console.log('OK: .update contempla Bot-Hosting, Termux directo y start.sh; además verifica la confirmación tras reconectar WhatsApp.');
