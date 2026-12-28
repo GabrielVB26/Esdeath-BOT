@@ -5,6 +5,7 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const index = fs.readFileSync(path.join(root, 'index.js'), 'utf8');
 const adapter = fs.readFileSync(path.join(root, 'esdeath-apply-restart-adapter.cjs'), 'utf8');
+const restartManager = fs.readFileSync(path.join(root, 'esdeath-restart-manager.cjs'), 'utf8');
 
 const start = index.indexOf('async function actualizarDesdeGitHub()');
 const end = index.indexOf('// Los comandos también pueden escribirse', start);
@@ -27,4 +28,11 @@ if (!updaterAdapter.includes('reinicioProgramado = true;')) {
   throw new Error('El adaptador debe conservar el reinicio único después de la limpieza.');
 }
 
-console.log('OK: .update solicita un solo reinicio después de la limpieza; el adaptador conserva el arreglo.');
+if (!updater.includes('intentoDescarga <= 2')) {
+  throw new Error('.update debe reintentar una descarga de GitHub interrumpida.');
+}
+if (!restartManager.includes("data.state !== 'running'") || !restartManager.includes('waitSeconds: 30')) {
+  throw new Error('El reinicio en Bot-Hosting debe comprobar el estado final del despliegue y dar margen a su estabilización.');
+}
+
+console.log('OK: .update reintenta descargas y verifica que Bot-Hosting deje el despliegue en ejecución.');
