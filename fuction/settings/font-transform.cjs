@@ -15,6 +15,14 @@ function transformar(texto,numero){
  const estilo=STYLES[numero-1]; if(!estilo) throw new RangeError('FUENTE_INVALIDA');
  return Array.from(String(texto),caracter=>{
   const c=caracter.codePointAt(0);
+  const letra=caracter;
+  const especiales={
+   'Cursiva':{'H':'ℋ','h':'ℎ'},
+   'Fraktur':{'C':'ℭ','H':'ℌ','I':'ℑ','R':'ℜ','Z':'ℨ'},
+   'Doble trazo':{'A':'ℂ','B':'ℬ','C':'ℭ','H':'ℍ','N':'ℕ','P':'ℙ','Q':'ℚ','R':'ℝ','Z':'ℤ','e':'ℯ','g':'ℊ','h':'ℎ','o':'ℴ'}
+  };
+  const especial=especiales[estilo.name]?.[letra];
+  if(especial) return especial;
   if(c>=65&&c<=90) return String.fromCodePoint(estilo.upper+c-65);
   if(c>=97&&c<=122) return String.fromCodePoint(estilo.lower+c-97);
   if(estilo.name==='Ancho completo'&&c===32) return '\u3000';
