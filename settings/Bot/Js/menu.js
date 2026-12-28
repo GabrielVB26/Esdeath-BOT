@@ -89,6 +89,7 @@ const Menu = () => `❄️ *ESDEATH-BOT*
 
 ╭─〔 🧰 *HERRAMIENTAS* 〕
 │ *calcular* - calculadora
+│ *fuente* - cambia el estilo del texto
 │ *noticias* - noticias clave
 ╰────────────
 

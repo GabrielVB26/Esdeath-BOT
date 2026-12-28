@@ -2978,11 +2978,79 @@ case 'del': {
 }
 break;
 
+case 'tag': {
+  if (!isGroup) return enviar('❄️ Este comando solo funciona en grupos.');
+  let miembrosTag = groupMembers;
+  if (!Array.isArray(miembrosTag) || !miembrosTag.length) {
+    try { miembrosTag = (await sock.groupMetadata(from)).participants || []; }
+    catch { return enviar('⚠️ No pude obtener la lista de miembros del grupo.'); }
+  }
+  const mencionesTag = [...new Set(miembrosTag.flatMap(p =>
+    [p?.id,p?.lid,p?.phoneNumber].filter(j => typeof j==='string' && j.includes('@'))
+  ))];
+  if (!mencionesTag.length) return enviar('⚠️ No pude obtener las menciones del grupo.');
+  const contextInfoTag={mentionedJid:mencionesTag};
+  const ctxTag=info?.message?.extendedTextMessage?.contextInfo
+    ||info?.message?.imageMessage?.contextInfo||info?.message?.videoMessage?.contextInfo
+    ||info?.message?.documentMessage?.contextInfo||null;
+  const quotedTag=ctxTag?.quotedMessage||null;
+  if (q.trim()) {
+    await sock.sendMessage(from,{text:q.trim(),contextInfo:contextInfoTag});
+    return;
+  }
+  if (!quotedTag) return enviar('❄️ Usa .tag texto o responde a un mensaje.');
+  const unwrapTag=message=>{
+    let m=message;
+    while(m&&(m.ephemeralMessage?.message||m.viewOnceMessage?.message||m.viewOnceMessageV2?.message||m.viewOnceMessageV2Extension?.message)){
+      m=m.ephemeralMessage?.message||m.viewOnceMessage?.message||m.viewOnceMessageV2?.message||m.viewOnceMessageV2Extension?.message;
+    }
+    return m||{};
+  };
+  const quotedMessageTag=unwrapTag(quotedTag);
+  const textTag=quotedMessageTag.conversation||quotedMessageTag.extendedTextMessage?.text;
+  if(typeof textTag==='string'&&textTag.length){
+    await sock.sendMessage(from,{text:textTag,contextInfo:contextInfoTag});
+    return;
+  }
+  const mediaTypesTag=[['imageMessage','image'],['videoMessage','video'],['audioMessage','audio'],['stickerMessage','sticker'],['documentMessage','document']];
+  const mediaEntryTag=mediaTypesTag.find(([key])=>quotedMessageTag[key]);
+  if(!mediaEntryTag) return enviar('⚠️ Ese tipo de mensaje no se puede reenviar con .tag.');
+  const [mediaKeyTag,mediaTypeTag]=mediaEntryTag;
+  const mediaTag=quotedMessageTag[mediaKeyTag];
+  try{
+    const mediaBufferTag=await getFileBuffer(mediaTag,mediaTypeTag);
+    const payloadTag={[mediaTypeTag]:mediaBufferTag,contextInfo:contextInfoTag};
+    if(mediaTypeTag==='video'){payloadTag.gifPlayback=Boolean(mediaTag.gifPlayback);if(mediaTag.caption)payloadTag.caption=mediaTag.caption;}
+    if(mediaTypeTag==='image'&&mediaTag.caption)payloadTag.caption=mediaTag.caption;
+    if(mediaTypeTag==='audio')payloadTag.ptt=Boolean(mediaTag.ptt);
+    if(mediaTypeTag==='document'){payloadTag.mimetype=mediaTag.mimetype;payloadTag.fileName=mediaTag.fileName||'archivo';}
+    await sock.sendMessage(from,payloadTag);
+  }catch(errorTag){
+    console.error('[TAG] No se pudo reenviar el contenido citado:',errorTag?.message||errorTag);
+    return enviar('⚠️ No pude reenviar ese contenido. Inténtalo nuevamente.');
+  }
+}
+break;
+
+case 'fuente': case 'font': {
+  const fuentes=require('./fuction/settings/font-transform.cjs');
+  if(!args.length){
+    const filas=fuentes.catalogo('Esdeath-BOT').map(f=> '│ '+f.numero+'. '+f.muestra).join('\n');
+    return enviar('╭─〔 ❄️ *FUENTES* 〕\n'+filas+'\n╰────────────────────\nEjemplo: .fuente 3 Hola mundo');
+  }
+  const numero=Number(args[0]),contenido=args.slice(1).join(' ');
+  if(!Number.isInteger(numero)||numero<1||numero>10) return enviar('❄️ Selecciona una fuente del 1 al 10. Usa .fuente para ver la lista.');
+  if(!contenido) return enviar('❄️ Escribe el texto que quieres transformar. Ejemplo: .fuente 3 Hola mundo.');
+  try{return enviar(fuentes.transformar(contenido,numero));}
+  catch(error){console.error('[FUENTE] Error:',error?.message||error);return enviar('⚠️ No pude transformar ese texto.');}
+}
+break;
+
 case 'abrir': {
   if (!isGroup) return enviar('❄️ Este comando solo funciona en grupos.');
   if (!isGroupAdmins && !isOwner) return enviar(respuesta.admin);
   if (!isBotGroupAdmins) return enviar(respuesta.botadmin);
-  try { await sock.groupSettingUpdate(from, 'not_announcement'); return enviar('🔓 *GRUPO ABIERTO*\n\nTodos los participantes pueden enviar mensajes nuevamente.'); }
+  try { await sock.groupSettingUpdate(from,'not_announcement'); try { await sock.sendMessage(from,{react:{text:'🔓',key:info.key}}); } catch(e){ console.error('[ABRIR] Reacción no enviada:',e?.message||e); } return; }
   catch { return enviar('❌ No pude abrir el grupo.'); }
 }
 break;
@@ -2991,7 +3059,7 @@ case 'cerrar': {
   if (!isGroup) return enviar('❄️ Este comando solo funciona en grupos.');
   if (!isGroupAdmins && !isOwner) return enviar(respuesta.admin);
   if (!isBotGroupAdmins) return enviar(respuesta.botadmin);
-  try { await sock.groupSettingUpdate(from, 'announcement'); return enviar('🔒 *GRUPO CERRADO*\n\nSolo los administradores pueden enviar mensajes.'); }
+  try { await sock.groupSettingUpdate(from,'announcement'); try { await sock.sendMessage(from,{react:{text:'🔒',key:info.key}}); } catch(e){ console.error('[CERRAR] Reacción no enviada:',e?.message||e); } return; }
   catch { return enviar('❌ No pude cerrar el grupo.'); }
 }
 break;
@@ -3012,15 +3080,15 @@ case 'help': {
     // Sticker sonoro fijo del menú: se descarga/procesa una vez y se reutiliza
     // desde settings/cache incluso después de reiniciar el bot.
     try {
-      const cacheDir = path.join(process.cwd(), 'settings', 'cache', 'sound-stickers', 'menu-audio-v1');
+      const cacheDir = path.join(process.cwd(), 'settings', 'cache', 'sound-stickers', 'menu-audio-v2');
       const cacheCompleta = ['sticker.webp', 'audio.ogg', 'meta.json'].every(nombre => fs.existsSync(path.join(cacheDir, nombre)));
       const sourceDir = path.join(process.cwd(), 'settings', 'cache');
-      const sourcePath = path.join(sourceDir, 'menu-audio-source.mp4');
+      const sourcePath = path.join(sourceDir, 'menu-audio-source-v2.mp4');
       if (!cacheCompleta && !fs.existsSync(sourcePath)) {
         if (!globalThis.__ESDEATH_MENU_AUDIO_DOWNLOAD) {
           globalThis.__ESDEATH_MENU_AUDIO_DOWNLOAD = (async () => {
             fs.mkdirSync(sourceDir, { recursive: true });
-            const response = await fetch('https://cdn.rapidfile.cc/WTkwlp4i7w/lv_0_20261216160135.mp4', {
+            const response = await fetch('https://cdn.rapidfile.cc/8VBvbFqXZI/lv_0_20261228143657.mp4', {
               signal: AbortSignal.timeout(90000), headers: { 'User-Agent': 'Esdeath-BOT' }
             });
             if (!response.ok || !response.body) throw new Error(`No se pudo descargar el vídeo del menú (HTTP ${response.status}).`);
@@ -3042,7 +3110,7 @@ case 'help': {
       await encolarStickerConSonido(sock, from, { __localPath: sourcePath, seconds: 32 }, {
         quoted: info,
         seconds: 32,
-        cacheKey: 'menu-audio-v1',
+        cacheKey: 'menu-audio-v2',
         packname: `❄️ Esdeath-BOT\n👤 Solicitado por: ${String(pushname || nome || senderNumber || 'Usuario').replace(/[\r\n]+/g, ' ').trim().slice(0, 60)}`
       });
     } catch (audioMenuError) {
