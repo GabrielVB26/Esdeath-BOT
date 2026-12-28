@@ -72,7 +72,9 @@ async function solicitarReinicioEsdeath(options = {}) {
     }
 
     const controller = new AbortController();
-    const timeout = setTimeoutImpl(() => controller.abort(), 25000);
+    // El panel espera a que el proceso se estabilice y devuelve su estado final.
+    // Damos margen adicional al tiempo de espera interno para evitar falsos timeouts.
+    const timeout = setTimeoutImpl(() => controller.abort(), 45000);
     try {
       const response = await fetchImpl(
         `https://bot-hosting.net/api/v1/deployments/${encodeURIComponent(deploymentId)}/power`,
@@ -82,7 +84,7 @@ async function solicitarReinicioEsdeath(options = {}) {
             Authorization: `Bearer ${apiKey}`,
             'Content-Type': 'application/json'
           },
-          body: JSON.stringify({ action: 'restart', waitSeconds: 20 }),
+          body: JSON.stringify({ action: 'restart', waitSeconds: 30 }),
           signal: controller.signal
         }
       );
@@ -95,17 +97,33 @@ async function solicitarReinicioEsdeath(options = {}) {
         return { ok: false, keepNotice: false, error: `Bot-Hosting rechazó el reinicio: ${detail}` };
       }
 
-      // La respuesta "running" describe el estado del despliegue al responder,
-      // pero no demuestra que el proceso nuevo ya haya conectado con WhatsApp.
-      // Todos los reinicios aceptados quedan pendientes hasta la reconexión.
+      // "ok" solo confirma que el panel aceptó la orden. También comprobamos
+      // el estado que devuelve tras esperar a que el proceso se estabilice.
+      if (data.state !== 'running') {
+        globalThis.__ESDEATH_RESTART_IN_PROGRESS = false;
+        const detalleEstado = data.state || 'desconocido';
+        const detalle = data.hint || 'El panel no confirmó que el proceso haya vuelto a ejecutarse.';
+        console.error('[REINICIO] Bot-Hosting aceptó la orden, pero el despliegue no quedó running.', {
+          state: detalleEstado,
+          logs: Array.isArray(data.logs) ? data.logs.slice(-12) : []
+        });
+        return {
+          ok: false,
+          keepNotice: true,
+          error: `Bot-Hosting aceptó el reinicio, pero el despliegue quedó en estado "${detalleEstado}". ${detalle}`
+        };
+      }
+
+      // "running" todavía no garantiza que WhatsApp haya conectado; el aviso
+      // final se confirma desde connection=open en el proceso nuevo.
       const unlock = setTimeoutImpl(() => { globalThis.__ESDEATH_RESTART_IN_PROGRESS = false; }, 60000);
       unlock?.unref?.();
       return {
         ok: true,
         pending: true,
         keepNotice: true,
-        state: data.state || 'accepted',
-        error: data.hint || 'Bot-Hosting aceptó la solicitud; falta confirmar la reconexión de WhatsApp.'
+        state: data.state,
+        error: data.hint || 'Bot-Hosting reinició el proceso; falta confirmar la conexión de WhatsApp.'
       };
     } catch (error) {
       // Un corte de red durante el POST es ambiguo: el panel pudo haber iniciado
