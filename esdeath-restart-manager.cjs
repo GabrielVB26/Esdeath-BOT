@@ -99,18 +99,58 @@ async function solicitarReinicioEsdeath(options = {}) {
 
       // "ok" solo confirma que el panel aceptó la orden. También comprobamos
       // el estado que devuelve tras esperar a que el proceso se estabilice.
-      if (data.state !== 'running') {
+      let resultadoFinal = data;
+      // Si el reinicio aceptado deja el despliegue offline, intentar iniciarlo
+      // una sola vez para no abandonar el servidor apagado.
+      if (data.state === 'offline') {
+        console.error('[REINICIO] El reinicio terminó offline; solicitando un arranque de recuperación.');
+        const controllerInicio = new AbortController();
+        const timeoutInicio = setTimeoutImpl(() => controllerInicio.abort(), 45000);
+        try {
+          const respuestaInicio = await fetchImpl(
+            `https://bot-hosting.net/api/v1/deployments/${encodeURIComponent(deploymentId)}/power`,
+            {
+              method: 'POST',
+              headers: {
+                Authorization: `Bearer ${apiKey}`,
+                'Content-Type': 'application/json'
+              },
+              body: JSON.stringify({ action: 'start', waitSeconds: 30 }),
+              signal: controllerInicio.signal
+            }
+          );
+          let datosInicio = {};
+          try { datosInicio = await respuestaInicio.json(); } catch {}
+          if (respuestaInicio.ok && datosInicio?.ok === true) resultadoFinal = datosInicio;
+          else {
+            const detalleInicio = datosInicio?.error || datosInicio?.message || `HTTP ${respuestaInicio.status}`;
+            throw new Error(detalleInicio);
+          }
+        } catch (errorInicio) {
+          globalThis.__ESDEATH_RESTART_IN_PROGRESS = false;
+          console.error('[REINICIO] Falló el arranque de recuperación:', errorInicio?.message || errorInicio);
+          return {
+            ok: false,
+            keepNotice: true,
+            error: `El reinicio dejó el despliegue offline y tampoco se pudo iniciar automáticamente: ${errorInicio?.message || errorInicio}`
+          };
+        } finally {
+          clearTimeout(timeoutInicio);
+        }
+      }
+
+      if (resultadoFinal.state !== 'running') {
         globalThis.__ESDEATH_RESTART_IN_PROGRESS = false;
-        const detalleEstado = data.state || 'desconocido';
-        const detalle = data.hint || 'El panel no confirmó que el proceso haya vuelto a ejecutarse.';
-        console.error('[REINICIO] Bot-Hosting aceptó la orden, pero el despliegue no quedó running.', {
+        const detalleEstado = resultadoFinal.state || 'desconocido';
+        const detalle = resultadoFinal.hint || 'El panel no confirmó que el proceso haya vuelto a ejecutarse.';
+        console.error('[REINICIO] Bot-Hosting no confirmó un despliegue running.', {
           state: detalleEstado,
-          logs: Array.isArray(data.logs) ? data.logs.slice(-12) : []
+          logs: Array.isArray(resultadoFinal.logs) ? resultadoFinal.logs.slice(-12) : []
         });
         return {
           ok: false,
           keepNotice: true,
-          error: `Bot-Hosting aceptó el reinicio, pero el despliegue quedó en estado "${detalleEstado}". ${detalle}`
+          error: `Bot-Hosting no pudo dejar el despliegue en ejecución (estado "${detalleEstado}"). ${detalle}`
         };
       }
 
