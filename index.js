@@ -2997,6 +2997,7 @@ break;
 
 case 'tag': {
   if (!isGroup) return enviar('❄️ Este comando solo funciona en grupos.');
+  if (!isGroupAdmins && !isOwner) return enviar(respuesta.admin);
   let miembrosTag = groupMembers;
   if (!Array.isArray(miembrosTag) || !miembrosTag.length) {
     try { miembrosTag = (await sock.groupMetadata(from)).participants || []; }
