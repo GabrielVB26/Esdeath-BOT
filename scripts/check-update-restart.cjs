@@ -32,7 +32,7 @@ if (!updaterAdapter.includes('reinicioProgramado = true;')) {
 if (!updater.includes('intentoDescarga <= 2')) {
   throw new Error('.update debe reintentar una descarga de GitHub interrumpida.');
 }
-if (!restartManager.includes("data.state !== 'running'") || !restartManager.includes('waitSeconds: 30')) {
+if (!restartManager.includes("data.state === 'offline'") || !restartManager.includes("action: 'start'") || !restartManager.includes("resultadoFinal.state !== 'running'") || !restartManager.includes('waitSeconds: 30')) {
   throw new Error('El reinicio en Bot-Hosting debe comprobar el estado final del despliegue y dar margen a su estabilización.');
 }
 
