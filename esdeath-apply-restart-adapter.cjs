@@ -73,6 +73,9 @@ const retryNoticeBlock = `      try {
               }
             }
             if (editado) fs.rmSync(avisoReinicioPath, { force: true });
+          } else if (aviso?.chat && aviso?.text) {
+            await sock.sendMessage(aviso.chat, { text: aviso.text });
+            fs.rmSync(avisoReinicioPath, { force: true });
           } else {
             fs.rmSync(avisoReinicioPath, { force: true });
           }
