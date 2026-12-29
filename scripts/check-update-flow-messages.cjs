@@ -18,7 +18,7 @@ const stages = [
   /mensajeCarga\s*=\s*await sock\.sendMessage\(from,\s*\{\s*text:\s*textoCarga\(\)\s*\}/,
   /await editarMensajeCarga\(['"`][^'"`]*(?:actualiz|preparando|cambios)/i,
   /await editarMensajeCarga\(['"`][^'"`]*(?:instalad|completad)/i,
-  /textoCargaActual\s*=\s*['"`][^'"`]*reinici/i,
+  /await editarMensajeCarga\(['"`][^'"`]*reinici/i,
   /reinicioProgramado\s*=\s*true/
 ];
 let previous = -1;
@@ -29,7 +29,7 @@ for (const stage of stages) {
 }
 assert.match(updater, /await editarMensajeCarga\(/,
   'Los estados deben editar el mensaje inicial.');
-assert.match(updater, /chat:\s*from,[\s\S]*?messageKey:\s*mensajeCarga\.key,[\s\S]*?text:\s*['"`][\s\S]*?Actualización completada/i,
+assert.match(updater, /chat:\s*from,[\s\S]*?messageKey:\s*mensajeCarga\.key,[\s\S]*?text:\s*['"`][\s\S]*?ACTUALIZACIÓN COMPLETA/i,
   'La confirmación final debe guardarse para el mismo grupo y mensaje.');
 assert.match(source, /else if \(connection === "open"\)[\s\S]*?sock\.sendMessage\(aviso\.chat, \{ text: aviso\.text, edit: aviso\.messageKey \}\)/,
   'La confirmación final solo se envía después de connection=open.');
