@@ -884,6 +884,22 @@ async function startProo() {
       }
     } else if (connection === "open") {
       reconnectAttempts = 0;
+      // La versión solo se confirma cuando el proceso nuevo recupera WhatsApp.
+      const marcadorPendientePath = path.join(process.cwd(), '.esdeath-update-pending-commit');
+      try {
+        if (fs.existsSync(marcadorPendientePath)) {
+          const commitPendiente = fs.readFileSync(marcadorPendientePath, 'utf8').trim();
+          if (/^[a-f0-9]{40}$/i.test(commitPendiente)) {
+            fs.writeFileSync(path.join(process.cwd(), '.esdeath-update-commit'), commitPendiente + '\n', 'utf8');
+            fs.rmSync(marcadorPendientePath, { force: true });
+            console.log('[UPDATE] Versión confirmada después de reconectar WhatsApp:', commitPendiente);
+          } else {
+            console.error('[UPDATE] Identificador pendiente no válido; se conserva para diagnóstico.');
+          }
+        }
+      } catch (errorMarcador) {
+        console.error('[UPDATE] No se pudo confirmar la versión tras reconectar:', errorMarcador?.message || errorMarcador);
+      }
       console.log(chalk.blueBright("✅ Esdeath-BOT: Conexión establecida correctamente."));
       exec("rm -rf tmp && mkdir tmp");
 
@@ -905,18 +921,22 @@ async function startProo() {
           const aviso = JSON.parse(fs.readFileSync(avisoReinicioPath, 'utf8'));
           if (aviso?.expiresAt && Date.now() > aviso.expiresAt) {
             fs.rmSync(avisoReinicioPath, { force: true });
-          } else if (aviso?.chat && aviso?.text) {
-            let enviado = false;
-            for (let intento = 1; intento <= 3 && !enviado; intento++) {
+          } else if (aviso?.chat && aviso?.text && aviso?.messageKey) {
+            let editado = false;
+            for (let intento = 1; intento <= 3 && !editado; intento++) {
               try {
-                await sock.sendMessage(aviso.chat, { text: aviso.text });
-                enviado = true;
+                await sock.sendMessage(aviso.chat, { text: aviso.text, edit: aviso.messageKey });
+                editado = true;
               } catch (errorEnvio) {
                 if (intento === 3) throw errorEnvio;
                 await new Promise(resolve => setTimeout(resolve, 2000));
               }
             }
-            if (enviado) fs.rmSync(avisoReinicioPath, { force: true });
+            if (editado) fs.rmSync(avisoReinicioPath, { force: true });
+          } else if (aviso?.chat && aviso?.text) {
+            // Compatibilidad con avisos antiguos que no guardaban la clave del mensaje.
+            await sock.sendMessage(aviso.chat, { text: aviso.text });
+            fs.rmSync(avisoReinicioPath, { force: true });
           } else {
             fs.rmSync(avisoReinicioPath, { force: true });
           }
@@ -2125,7 +2145,7 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
     const backupDir = path.join(tempRoot, 'backup');
     const preservar = new Set([
       'settings/Grupo/Json', 'settings/cache', 'settings/settings.json', 'settings/estadoBot.json',
-      'session', '.env', 'README.md', '.esdeath-update-commit', '.esdeath-restart-notice.json',
+      'session', '.env', 'README.md', '.esdeath-update-commit', '.esdeath-update-pending-commit', '.esdeath-restart-notice.json',
       'esdeath-restart-manager.cjs', 'esdeath-apply-restart-adapter.cjs', 'esdeath-apply-update-flow.cjs'
     ]);
     let lockFd = null;
@@ -2180,6 +2200,24 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
     };
 
     const esRutaPreservada = (rel) => [...preservar].some(item => rel === item || rel.startsWith(item + path.sep));
+    // Respaldar únicamente archivos que .update va a reemplazar; los datos locales
+    // protegidos no se duplican en /tmp ni aumentan innecesariamente el uso de disco.
+    const copiarRespaldoActualizable = (origen, destino, relBase = '') => {
+      fs.mkdirSync(destino, { recursive: true });
+      for (const entrada of fs.readdirSync(origen, { withFileTypes: true })) {
+        const rel = relBase ? path.join(relBase, entrada.name) : entrada.name;
+        if (entrada.name === 'node_modules' || entrada.name === '.esdeath-update.lock' ||
+            esRutaPreservada(rel)) continue;
+        const origenArchivo = path.join(origen, entrada.name);
+        const destinoArchivo = path.join(destino, entrada.name);
+        if (entrada.isDirectory()) {
+          fs.mkdirSync(destinoArchivo, { recursive: true });
+          copiarRespaldoActualizable(origenArchivo, destinoArchivo, rel);
+        } else {
+          fs.cpSync(origenArchivo, destinoArchivo, { force: true, dereference: false });
+        }
+      }
+    };
     const copiarArbol = (origen, destino, excluir) => {
       fs.mkdirSync(destino, { recursive: true });
       for (const nombre of fs.readdirSync(origen)) {
@@ -2191,7 +2229,7 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
     };
     const limpiarCodigoActual = () => {
       for (const nombre of fs.readdirSync(cwd)) {
-        if (nombre === 'node_modules' || nombre === '.esdeath-update.lock' || nombre === 'session' || nombre === '.env' || nombre === 'README.md' || nombre === '.esdeath-update-commit' || nombre === '.esdeath-restart-notice.json' || nombre === 'esdeath-restart-manager.cjs' || nombre === 'esdeath-apply-restart-adapter.cjs' || nombre === 'esdeath-apply-update-flow.cjs') continue;
+        if (nombre === 'node_modules' || nombre === '.esdeath-update.lock' || nombre === 'session' || nombre === '.env' || nombre === 'README.md' || nombre === '.esdeath-update-commit' || nombre === '.esdeath-update-pending-commit' || nombre === '.esdeath-restart-notice.json' || nombre === 'esdeath-restart-manager.cjs' || nombre === 'esdeath-apply-restart-adapter.cjs' || nombre === 'esdeath-apply-update-flow.cjs') continue;
         if (nombre === 'settings') {
           const settingsDir = path.join(cwd, 'settings');
           if (!fs.existsSync(settingsDir)) continue;
@@ -2229,6 +2267,7 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
       if (!backupCreated) return;
       limpiarCodigoActual();
       copiarArbol(backupDir, cwd, new Set(['node_modules', '.esdeath-update.lock']));
+      fs.rmSync(path.join(cwd, '.esdeath-update-pending-commit'), { force: true });
       cambiosAplicados = false;
     };
 
@@ -2353,17 +2392,18 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
       }
 
       await esperarMinimoAnimacion();
-      await editarMensajeCarga('📦 *HAY UNA NUEVA ACTUALIZACIÓN*\n\nEstoy preparando los cambios...');
-      await esperar(3000);
+      await editarMensajeCarga('📦 *DESCARGA COMPLETADA Y VERIFICADA*\n\nLa nueva versión se descargó correctamente.');
+      await esperar(1200);
 
-      // Mostrar la etapa de aplicación durante 4 segundos antes de modificar archivos.
-      await editarMensajeCarga('⚙️ *ACTUALIZANDO EL BOT*\n\nEsto puede tardar unos segundos.');
-      await esperar(4000);
+      await editarMensajeCarga('🛡️ *PREPARANDO LA ACTUALIZACIÓN*\n\nEstoy creando el respaldo de los archivos que cambiarán...');
+      await esperar(800);
 
       // Copia de seguridad del código y datos locales antes de reemplazar archivos.
       fs.mkdirSync(backupDir, { recursive: true });
-      copiarArbol(cwd, backupDir, new Set(['node_modules', '.esdeath-update.lock']));
+      copiarRespaldoActualizable(cwd, backupDir);
       backupCreated = true;
+      console.log('[UPDATE] Respaldo selectivo creado correctamente.');
+      await editarMensajeCarga('⚙️ *ACTUALIZANDO EL BOT*\n\nAplicando los archivos de la nueva versión...');
 
       // Reemplazar el código desde el clon oficial sin tocar sesiones ni ajustes locales.
       globalThis.__ESDEATH_UPDATE_IN_PROGRESS = true;
@@ -2377,8 +2417,9 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
       delete require.cache[require.resolve(adaptadorReinicioPath)];
       require(adaptadorReinicioPath);
 
+      await editarMensajeCarga('🔍 *VERIFICANDO LA ACTUALIZACIÓN*\n\nComprobando los archivos y la compatibilidad...');
       // No ejecutar instaladores ni pruebas pesadas durante la actualización activa.
-      // Validar sintaxis en el mismo proceso con vm.Script, sin crear otro Node.
+      // Validar sintaxis del checkout y del index.js adaptado, sin crear otro Node.
       const vm = require('node:vm');
       const validarSintaxis = (directorio) => {
         for (const entrada of fs.readdirSync(directorio, { withFileTypes: true })) {
@@ -2390,16 +2431,25 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
           }
         }
       };
-      validarSintaxis(cwd);
-      // La misma comprobación de compatibilidad se ejecuta también desde install.sh/npm run check.
+      console.log('[UPDATE] Validando sintaxis del checkout descargado...');
+      validarSintaxis(checkoutDir);
+      // El adaptador modifica el index.js instalado; validar también la versión final.
+      new vm.Script(fs.readFileSync(path.join(cwd, 'index.js'), 'utf8'), {
+        filename: path.join(cwd, 'index.js')
+      });
+      console.log('[UPDATE] Ejecutando verificaciones específicas del actualizador...');
       require(path.join(cwd, 'scripts', 'check-release-sync.cjs'));
-      fs.writeFileSync(path.join(cwd, '.esdeath-update-commit'), remoto + '\n', 'utf8');
+      require(path.join(cwd, 'scripts', 'check-update-restart.cjs'));
+      require(path.join(cwd, 'scripts', 'check-update-flow-messages.cjs'));
+      require(path.join(cwd, 'scripts', 'check-update-low-memory.cjs'));
+      fs.writeFileSync(path.join(cwd, '.esdeath-update-pending-commit'), remoto + '\n', 'utf8');
 
       // Guardar el destino del aviso final: el nuevo proceso lo enviará solo
       // después de que Baileys confirme connection === 'open'.
       const avisoReinicioPath = path.join(cwd, '.esdeath-restart-notice.json');
       fs.writeFileSync(avisoReinicioPath, JSON.stringify({
         chat: from,
+        messageKey: mensajeCarga.key,
         createdAt: new Date().toISOString(),
         expiresAt: Date.now() + 24 * 60 * 60 * 1000,
         text: '❄️ *ACTUALIZACIÓN COMPLETA*\n\n⚔️ Esdeath-BOT lista.'
@@ -2434,6 +2484,7 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
       await detenerAnimacionCarga();
       if (!reinicioProgramado) {
         try { fs.rmSync(path.join(cwd, '.esdeath-restart-notice.json'), { force: true }); } catch {}
+        try { fs.rmSync(path.join(cwd, '.esdeath-update-pending-commit'), { force: true }); } catch {}
       }
       let errorText = '❌ *NO SE PUDO COMPLETAR LA ACTUALIZACIÓN*\n\n📋 Motivo: ' + (e?.message || 'Error desconocido.');
       if (recuperacionExitosa) {
