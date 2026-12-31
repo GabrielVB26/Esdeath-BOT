@@ -38,7 +38,7 @@ if (!fs.existsSync(fullCheckPath)) {
   throw new Error('.update debe incluir la verificación completa de instalación.');
 }
 const fullCheckCall = updater.indexOf('check-update-installation.cjs');
-const pendingMarkerWrite = updater.indexOf("'.esdeath-update-pending-commit'");
+const pendingMarkerWrite = updater.indexOf("fs.writeFileSync(path.join(cwd, '.esdeath-update-pending-commit')");
 const restartAuthorization = updater.indexOf('reinicioProgramado = true;');
 if (fullCheckCall < 0 || pendingMarkerWrite < fullCheckCall || restartAuthorization < pendingMarkerWrite) {
   throw new Error('La instalación completa debe verificarse antes de guardar la versión pendiente y autorizar el reinicio.');
