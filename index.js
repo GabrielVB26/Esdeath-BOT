@@ -2695,10 +2695,7 @@ case 'doxear': {
   ];
   const codigoPais = codigosPais.find(([codigo]) => numeroObjetivo.startsWith(codigo));
   const pais = codigoPais?.[1] || 'No disponible';
-  const telefono = codigoPais && numeroObjetivo
-    ? '+' + codigoPais[0] + ' ' + '•'.repeat(Math.max(3, numeroObjetivo.length - codigoPais[0].length - 3))
-      + numeroObjetivo.slice(-3)
-    : 'No disponible';
+  const prefijoTelefonico = codigoPais ? '+' + codigoPais[0] : 'No disponible';
   const latitud = (Math.random() * 180 - 90).toFixed(4);
   const longitud = (Math.random() * 360 - 180).toFixed(4);
   const coordenadas = Math.abs(Number(latitud)).toFixed(4) + '° ' + (Number(latitud) >= 0 ? 'N' : 'S')
@@ -2730,7 +2727,7 @@ case 'doxear': {
     'IPv6: ' + ipv6,
     'País: ' + pais,
     'Coordenadas aprox.: ' + coordenadas,
-    'Teléfono vinculado: ' + telefono,
+    'Prefijo telefónico: ' + prefijoTelefonico,
     'Puerta de enlace: ' + puertaEnlace,
     'DNS primario: ' + dns,
     'Puertos: ' + puertos.join(', '),
