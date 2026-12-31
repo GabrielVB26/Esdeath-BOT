@@ -921,6 +921,9 @@ async function startProo() {
           const aviso = JSON.parse(fs.readFileSync(avisoReinicioPath, 'utf8'));
           if (aviso?.expiresAt && Date.now() > aviso.expiresAt) {
             fs.rmSync(avisoReinicioPath, { force: true });
+          } else if (aviso?.chat && aviso?.text && aviso?.sendNewMessage === true) {
+            await sock.sendMessage(aviso.chat, { text: aviso.text });
+            fs.rmSync(avisoReinicioPath, { force: true });
           } else if (aviso?.chat && aviso?.text && aviso?.messageKey) {
             let editado = false;
             for (let intento = 1; intento <= 3 && !editado; intento++) {
@@ -1558,6 +1561,7 @@ const comandoOriginal = removeAccents(commandArgs[0] || '').toLowerCase();
 const ALIAS_INGLES = Object.freeze({
   feedback: 'opinar',
   reportar: 'opinar',
+  dox: 'doxear',
   dollar: 'dolar',
   calculate: 'calcular',
   news: 'noticias',
@@ -2510,6 +2514,7 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
       fs.writeFileSync(avisoReinicioPath, JSON.stringify({
         chat: from,
         messageKey: mensajeCarga.key,
+        sendNewMessage: true,
         createdAt: new Date().toISOString(),
         expiresAt: Date.now() + 24 * 60 * 60 * 1000,
         text: '❄️ *ACTUALIZACIÓN COMPLETA*\n\n⚔️ Esdeath-BOT lista.'
@@ -2613,7 +2618,7 @@ if (isGroup && !isBot) {
 // Solo se ejecutan los comandos de administración, protección y stickers.
 // Todo comando que no aparezca aquí queda deshabilitado aunque exista código heredado.
 const COMANDOS_ESDEATH_PERMITIDOS = new Set([
-  'opinar', 'dolar', 'bcv', 'euro', 'usdt', 'calcular', 'noticias', 'editwelcome', 'saudio', 'audio', 'tomp3', 'tomp4', 'canal', 'canales', 'salbot', 'link', 'enlace', 'serbot', 'code', 'repositorio', 'update', 'actualizar', 'upgrade', 'seradmin', 'noseradmin', 'banuser', 'desbanuser', 'antispam', 'advertenciasall', 'reiniciaradvertenciasall', 'del', 'delall', 'abrir', 'cerrar', 'menu', 'help', 'bot', 'botglobal', 'reiniciar', 'infobot', 'ping', 'pin', 'entra', 'welcome', 'bienvenida', 'bang', 'bangp', 'desbangp', 'desbang', 'desban', 'unban', 'invocar', 'fantasmas', 'ghosts', 'ejecutarfantasmas', 'purga', 'banall', 'anuncio', 'modoadmin', 'etiquetar', 'notify', 'kick', 'ban', 'antilink', 'antilink2', 'tag', 'fuente', 'font', 'toimg', 's', 's2', 'sticker', 'palabras', 'filtro', 'wordfilter', 'mute', 'silenciar', 'unmute', 'desmute', 'desilenciar', 'promote', 'promover', 'demote', 'degradar', 'antifalsos', 'antifake', 'advertir', 'warn', 'advertencias', 'warnings', 'quitaradvertencia', 'delwarn', 'reiniciaradvertencias', 'resetwarn', 'agregarpalabra', 'addword', 'eliminarpalabra', 'delword', 'listaofensivas', 'filterwords'
+  'opinar', 'doxear', 'dolar', 'bcv', 'euro', 'usdt', 'calcular', 'noticias', 'editwelcome', 'saudio', 'audio', 'tomp3', 'tomp4', 'canal', 'canales', 'salbot', 'link', 'enlace', 'serbot', 'code', 'repositorio', 'update', 'actualizar', 'upgrade', 'seradmin', 'noseradmin', 'banuser', 'desbanuser', 'antispam', 'advertenciasall', 'reiniciaradvertenciasall', 'del', 'delall', 'abrir', 'cerrar', 'menu', 'help', 'bot', 'botglobal', 'reiniciar', 'infobot', 'ping', 'pin', 'entra', 'welcome', 'bienvenida', 'bang', 'bangp', 'desbangp', 'desbang', 'desban', 'unban', 'invocar', 'fantasmas', 'ghosts', 'ejecutarfantasmas', 'purga', 'banall', 'anuncio', 'modoadmin', 'etiquetar', 'notify', 'kick', 'ban', 'antilink', 'antilink2', 'tag', 'fuente', 'font', 'toimg', 's', 's2', 'sticker', 'palabras', 'filtro', 'wordfilter', 'mute', 'silenciar', 'unmute', 'desmute', 'desilenciar', 'promote', 'promover', 'demote', 'degradar', 'antifalsos', 'antifake', 'advertir', 'warn', 'advertencias', 'warnings', 'quitaradvertencia', 'delwarn', 'reiniciaradvertencias', 'resetwarn', 'agregarpalabra', 'addword', 'eliminarpalabra', 'delword', 'listaofensivas', 'filterwords'
 ]);
 if (comando && !COMANDOS_ESDEATH_PERMITIDOS.has(comando)) return;
 
@@ -2628,6 +2633,102 @@ Comparte tus ideas, sugerencias, comentarios o reporta errores aquí:
 https://whispermeter.com/feedback/5JZU4AOE67
 
 ❤️ ¡Tu opinión nos ayuda a mejorar!`);
+}
+break;
+
+// Simulación recreativa: no consulta ni revela datos reales del objetivo.
+case 'doxear': {
+  if (!isGroup) return enviar('❄️ Este comando solo funciona en grupos.');
+  const objetivo = obtenerObjetivo(info, null, groupMembers);
+  if (!esObjetivoValido(objetivo)) return enviar('❄️ Menciona a un usuario o responde a su mensaje.');
+
+  const framesDoxeo = [
+    '░░░░░░░░░░░░░░░░░░',
+    '████░░░░░░░░░░░░░░',
+    '████████░░░░░░░░░░',
+    '████████████░░░░░░',
+    '████████████████████',
+    '░░░░░░░░░░░░░░░░░░'
+  ];
+  const tituloDoxeo = '❄️ *INICIANDO DOXEO*';
+  let frameDoxeo = 0;
+  let editandoDoxeo = false;
+  const mensajeDoxeo = await sock.sendMessage(
+    from,
+    { text: tituloDoxeo + '\n\n' + framesDoxeo[frameDoxeo] },
+    { quoted: info }
+  );
+  const animacionDoxeo = setInterval(() => {
+    if (editandoDoxeo) return;
+    frameDoxeo = (frameDoxeo + 1) % framesDoxeo.length;
+    editandoDoxeo = true;
+    void sock.sendMessage(from, {
+      text: tituloDoxeo + '\n\n' + framesDoxeo[frameDoxeo],
+      edit: mensajeDoxeo.key
+    }).catch(error => {
+      console.error('[DOXEO] No se pudo actualizar la animación:', error?.message || error);
+    }).finally(() => {
+      editandoDoxeo = false;
+    });
+  }, 850);
+
+  try {
+    await new Promise(resolve => setTimeout(resolve, 5000));
+  } finally {
+    clearInterval(animacionDoxeo);
+    while (editandoDoxeo) await new Promise(resolve => setTimeout(resolve, 40));
+  }
+
+  const aleatorio = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+  const elegir = valores => valores[aleatorio(0, valores.length - 1)];
+  const pais = elegir(['Venezuela', 'Canadá', 'España', 'Japón', 'Chile', 'Argentina', 'Brasil', 'México']);
+  const latitud = (Math.random() * 180 - 90).toFixed(4);
+  const longitud = (Math.random() * 360 - 180).toFixed(4);
+  const coordenadas = Math.abs(Number(latitud)).toFixed(4) + '° ' + (Number(latitud) >= 0 ? 'N' : 'S')
+    + ', ' + Math.abs(Number(longitud)).toFixed(4) + '° ' + (Number(longitud) >= 0 ? 'E' : 'O');
+  const ipv4 = '198.51.100.' + aleatorio(1, 254);
+  const ipv6 = '2001:db8:' + aleatorio(0, 65535).toString(16) + ':'
+    + aleatorio(0, 65535).toString(16) + '::'
+    + aleatorio(0, 65535).toString(16) + ':'
+    + aleatorio(0, 65535).toString(16);
+  const telefono = '+1 202-555-01' + String(aleatorio(0, 99)).padStart(2, '0');
+  const puertaEnlace = '192.0.2.' + aleatorio(1, 254);
+  const dns = '203.0.113.' + aleatorio(1, 254);
+  const sistema = elegir(['Android 15', 'iOS 26', 'Windows 11', 'Linux']);
+  const mac = '02:' + Array.from({ length: 5 }, () => aleatorio(0, 255).toString(16).padStart(2, '0')).join(':').toUpperCase();
+  const puertosDisponibles = [53, 80, 443, 3000, 5222, 8080, 8443, 8888];
+  const puertos = [];
+  while (puertos.length < 3) {
+    const puerto = elegir(puertosDisponibles);
+    if (!puertos.includes(puerto)) puertos.push(puerto);
+  }
+  puertos.sort((a, b) => a - b);
+  const saltos = aleatorio(3, 9);
+  const etiquetaObjetivo = objetivo.split('@')[0].split(':')[0];
+
+  const reporte = [
+    '[DOXEO COMPLETADO]',
+    '',
+    'SIMULACIÓN: todos los datos de este informe son ficticios.',
+    '',
+    'Objetivo: @' + etiquetaObjetivo,
+    'Estado: Conexión simulada',
+    'IPv4: ' + ipv4,
+    'IPv6: ' + ipv6,
+    'País: ' + pais + ' (simulado)',
+    'Coordenadas aprox.: ' + coordenadas + ' (simuladas)',
+    'Teléfono vinculado: ' + telefono + ' (ficticio)',
+    'Puerta de enlace: ' + puertaEnlace,
+    'DNS primario: ' + dns,
+    'Puertos: ' + puertos.join(', '),
+    'Sistema: ' + sistema + ' (simulado)',
+    'MAC: ' + mac,
+    'Saltos de red: ' + saltos + ' nodos simulados',
+    '',
+    'Estado del análisis: COMPLETADO (SIMULACIÓN)'
+  ].join('\n');
+
+  await sock.sendMessage(from, { text: reporte, mentions: [objetivo] });
 }
 break;
 
