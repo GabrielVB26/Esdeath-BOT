@@ -61,6 +61,18 @@ const retryNoticeBlock = `      try {
           const aviso = JSON.parse(fs.readFileSync(avisoReinicioPath, 'utf8'));
           if (aviso?.expiresAt && Date.now() > aviso.expiresAt) {
             fs.rmSync(avisoReinicioPath, { force: true });
+          } else if (aviso?.chat && aviso?.text && aviso?.sendNewMessage === true) {
+            let enviado = false;
+            for (let intento = 1; intento <= 3 && !enviado; intento++) {
+              try {
+                await sock.sendMessage(aviso.chat, { text: aviso.text });
+                enviado = true;
+              } catch (errorEnvio) {
+                if (intento === 3) throw errorEnvio;
+                await new Promise(resolve => setTimeout(resolve, 2000));
+              }
+            }
+            if (enviado) fs.rmSync(avisoReinicioPath, { force: true });
           } else if (aviso?.chat && aviso?.text && aviso?.messageKey) {
             let editado = false;
             for (let intento = 1; intento <= 3 && !editado; intento++) {
