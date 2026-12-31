@@ -1602,7 +1602,14 @@ const ALIAS_INGLES = Object.freeze({
   resetwarnings: 'reiniciaradvertencias',
   addword: 'agregarpalabra',
   removeword: 'eliminarpalabra',
-  badwords: 'listaofensivas'
+  badwords: 'listaofensivas',
+  words: 'palabras',
+  kickall: 'banall',
+  clearall: 'delall',
+  convertmp3: 'tomp3',
+  convertmp4: 'tomp4',
+  stickerfromvideo: 's2',
+  audiofromsticker: 'saudio'
 });
 const comando = ALIAS_INGLES[comandoOriginal] || comandoOriginal;
 args = commandArgs.slice(1);
