@@ -2207,6 +2207,8 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
     const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'esdeath-update-'));
     const checkoutDir = path.join(tempRoot, 'checkout');
     const backupDir = path.join(tempRoot, 'backup');
+    const groupJsonPath = path.join(cwd, 'settings', 'Grupo', 'Json');
+    const groupJsonBackupPath = path.join(tempRoot, 'group-json-backup');
     const preservar = new Set([
       'settings/Grupo/Json', 'settings/cache', 'settings/settings.json', 'settings/estadoBot.json',
       'session', '.env', 'README.md', '.esdeath-update-commit', '.esdeath-update-pending-commit', '.esdeath-restart-notice.json',
@@ -2314,6 +2316,20 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
         }
         fs.rmSync(path.join(cwd, nombre), { recursive: true, force: true });
       }
+    };
+    const respaldarConfiguracionesGrupo = () => {
+      if (!fs.existsSync(groupJsonPath)) return false;
+      fs.cpSync(groupJsonPath, groupJsonBackupPath, {
+        recursive: true, force: true, dereference: false
+      });
+      return true;
+    };
+    const restaurarConfiguracionesGrupo = () => {
+      if (!fs.existsSync(groupJsonBackupPath)) return;
+      fs.mkdirSync(path.dirname(groupJsonPath), { recursive: true });
+      fs.cpSync(groupJsonBackupPath, groupJsonPath, {
+        recursive: true, force: true, dereference: false
+      });
     };
     const copiarCheckout = () => {
       fs.cpSync(checkoutDir, cwd, {
@@ -2472,8 +2488,14 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
       // Reemplazar el código desde el clon oficial sin tocar sesiones ni ajustes locales.
       globalThis.__ESDEATH_UPDATE_IN_PROGRESS = true;
       cambiosAplicados = true;
+      // Respaldo independiente de TODAS las configuraciones de grupo antes de limpiar.
+      // No depende del filtro de copia ni de la estructura del repositorio remoto.
+      respaldarConfiguracionesGrupo();
       limpiarCodigoActual();
       copiarCheckout();
+      // Restaurar los JSON locales después de copiar el código remoto para impedir
+      // que cualquier archivo predeterminado de GitHub reemplace ajustes existentes.
+      restaurarConfiguracionesGrupo();
 
       // .update descarga GitHub; reaplicamos el adaptador local para que el
       // reinicio unificado no desaparezca después de una actualización.
