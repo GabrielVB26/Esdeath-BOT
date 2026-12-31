@@ -75,6 +75,7 @@ const Menu = () => `❄️ *ESDEATH-BOT*
 
 ╭─〔 💬 *COMUNIDAD* 〕
 │ *opinar* - envía sugerencias
+│ *reportar* - reportar errores
 ╰────────────
 
 ╭─〔 ⚙️ *SISTEMA* 〕
