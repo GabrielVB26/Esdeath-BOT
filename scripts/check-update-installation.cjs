@@ -50,7 +50,7 @@ for (const name of Object.keys(locked)) {
 }
 
 const requirement = String(pkg.engines?.node || '');
-const minimum = requirement.match(/^>=\\s*(\\d+)\\.(\\d+)\\.(\\d+)$/);
+const minimum = requirement.match(/^>=\s*(\d+)\.(\d+)\.(\d+)$/);
 if (!minimum) throw new Error('No se pudo interpretar la versión mínima de Node.js: ' + requirement);
 const current = process.versions.node.split('.').map(Number);
 const required = minimum.slice(1).map(Number);
@@ -78,10 +78,10 @@ function run(script, args = []) {
   });
   if (result.error || result.status !== 0) {
     const detail = [result.stderr, result.stdout, result.error?.message]
-      .filter(Boolean).join('\\n').trim();
+      .filter(Boolean).join('\n').trim();
     throw new Error(path.relative(root, script) + ' falló' +
       (result.signal ? ' por señal ' + result.signal : ' (código ' + result.status + ')') +
-      (detail ? ':\\n' + detail : ''));
+      (detail ? ':\n' + detail : ''));
   }
 }
 (async () => {
@@ -91,7 +91,7 @@ function run(script, args = []) {
   if (typeof checkCommand !== 'string' || !checkCommand.trim()) {
     throw new Error('package.json no define la batería completa de comprobaciones.');
   }
-  const scripts = [...checkCommand.matchAll(/(?:^|&&|\\s)node\\s+(scripts\\/[^\\s&]+)/g)]
+  const scripts = [...checkCommand.matchAll(/(?:^|&&|\s)node\s+(scripts\/[^\s&]+)/g)]
     .map(match => match[1]);
   if (!scripts.length) throw new Error('No se pudieron identificar las pruebas registradas en package.json.');
   const unique = [...new Set(scripts)];
@@ -101,10 +101,10 @@ function run(script, args = []) {
       throw new Error('No existe una prueba declarada en package.json: ' + relative + '.');
     }
     run(target);
-    process.stdout.write('OK: ' + relative + '\\n');
+    process.stdout.write('OK: ' + relative + '\n');
   }
-  process.stdout.write('OK: dependencias, Baileys y ' + unique.length + ' pruebas del proyecto verificadas.\\n');
+  process.stdout.write('OK: dependencias, Baileys y ' + unique.length + ' pruebas del proyecto verificadas.\n');
 })().catch(error => {
-  process.stderr.write('[UPDATE CHECK] ' + (error.stack || error.message || error) + '\\n');
+  process.stderr.write('[UPDATE CHECK] ' + (error.stack || error.message || error) + '\n');
   process.exitCode = 1;
 });
