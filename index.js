@@ -1557,6 +1557,7 @@ const comandoOriginal = removeAccents(commandArgs[0] || '').toLowerCase();
 // bloqueos y ejecución. No se registran en el menú ni duplican funciones.
 const ALIAS_INGLES = Object.freeze({
   feedback: 'opinar',
+  reportar: 'opinar',
   dollar: 'dolar',
   calculate: 'calcular',
   news: 'noticias',
