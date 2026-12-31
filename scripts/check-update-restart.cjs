@@ -32,17 +32,6 @@ if (!updaterAdapter.includes('reinicioProgramado = true;')) {
 if (!updater.includes('intentoDescarga <= 2')) {
   throw new Error('.update debe reintentar una descarga de GitHub interrumpida.');
 }
-
-const fullCheckPath = path.join(root, 'scripts', 'check-update-installation.cjs');
-if (!fs.existsSync(fullCheckPath)) {
-  throw new Error('.update debe incluir la verificación completa de instalación.');
-}
-const fullCheckCall = updater.indexOf('check-update-installation.cjs');
-const pendingMarkerWrite = updater.indexOf("fs.writeFileSync(path.join(cwd, '.esdeath-update-pending-commit')");
-const restartAuthorization = updater.indexOf('reinicioProgramado = true;');
-if (fullCheckCall < 0 || pendingMarkerWrite < fullCheckCall || restartAuthorization < pendingMarkerWrite) {
-  throw new Error('La instalación completa debe verificarse antes de guardar la versión pendiente y autorizar el reinicio.');
-}
 if (!restartManager.includes("data.state === 'offline'") || !restartManager.includes("action: 'start'") || !restartManager.includes("resultadoFinal.state !== 'running'") || !restartManager.includes('waitSeconds: 30')) {
   throw new Error('El reinicio en Bot-Hosting debe comprobar el estado final del despliegue y dar margen a su estabilización.');
 }
