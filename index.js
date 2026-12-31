@@ -1552,7 +1552,56 @@ const hasPrefix = Boolean(usedPrefix);
 const isCmd = hasPrefix;
 const commandSource = hasPrefix ? rawBudy.slice(usedPrefix.length).trim() : rawBudy;
 const commandArgs = commandSource ? commandSource.split(/\s+/) : [];
-const comando = removeAccents(commandArgs[0] || '').toLowerCase();
+const comandoOriginal = removeAccents(commandArgs[0] || '').toLowerCase();
+// Alias ingleses internos: se normalizan al comando original antes de permisos,
+// bloqueos y ejecución. No se registran en el menú ni duplican funciones.
+const ALIAS_INGLES = Object.freeze({
+  feedback: 'opinar',
+  dollar: 'dolar',
+  calculate: 'calcular',
+  news: 'noticias',
+  channel: 'canal',
+  channels: 'canales',
+  leavegroup: 'salbot',
+  getlink: 'link',
+  repository: 'serbot',
+  makeadmin: 'seradmin',
+  removeadmin: 'noseradmin',
+  unbanuser: 'desbanuser',
+  allwarnings: 'advertenciasall',
+  resetallwarnings: 'reiniciaradvertenciasall',
+  delete: 'del',
+  deleteall: 'delall',
+  open: 'abrir',
+  close: 'cerrar',
+  groupbot: 'bot',
+  globalbot: 'botglobal',
+  restart: 'reiniciar',
+  join: 'entra',
+  rules: 'editwelcome',
+  welcome: 'bienvenida',
+  blockgroup: 'bang',
+  unblockgroup: 'desban',
+  summon: 'invocar',
+  executeghosts: 'ejecutarfantasmas',
+  purgeghosts: 'purga',
+  announce: 'anuncio',
+  adminmode: 'modoadmin',
+  notifyadmins: 'etiquetar',
+  tagall: 'tag',
+  toimage: 'toimg',
+  sticker2: 's2',
+  stickerwithaudio: 'saudio',
+  muteuser: 'mute',
+  unmuteuser: 'unmute',
+  fakecheck: 'antifalsos',
+  removewarn: 'quitaradvertencia',
+  resetwarnings: 'reiniciaradvertencias',
+  addword: 'agregarpalabra',
+  removeword: 'eliminarpalabra',
+  badwords: 'listaofensivas'
+});
+const comando = ALIAS_INGLES[comandoOriginal] || comandoOriginal;
 args = commandArgs.slice(1);
 q = args.join(' ');
 text = q;
