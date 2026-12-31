@@ -2655,8 +2655,7 @@ case 'doxear': {
   let editandoDoxeo = false;
   const mensajeDoxeo = await sock.sendMessage(
     from,
-    { text: tituloDoxeo + '\n\n' + framesDoxeo[frameDoxeo] },
-    { quoted: info }
+    { text: tituloDoxeo + '\n\n' + framesDoxeo[frameDoxeo] }
   );
   const animacionDoxeo = setInterval(() => {
     if (editandoDoxeo) return;
