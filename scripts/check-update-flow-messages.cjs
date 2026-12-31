@@ -41,8 +41,10 @@ const nuevaConfirmacion = avisoBlock.indexOf('sendNewMessage === true');
 assert.ok(nuevaConfirmacion >= 0 &&
   avisoBlock.indexOf('sock.sendMessage(aviso.chat, { text: aviso.text })', nuevaConfirmacion) > nuevaConfirmacion,
   'La confirmación de .actualizar debe enviarse como mensaje independiente tras connection=open.');
+const siguienteRama = avisoBlock.indexOf('} else if', nuevaConfirmacion);
+const ramaConfirmacion = avisoBlock.slice(nuevaConfirmacion, siguienteRama < 0 ? avisoBlock.length : siguienteRama);
 assert.doesNotMatch(
-  avisoBlock.slice(nuevaConfirmacion),
+  ramaConfirmacion,
   /sock\.sendMessage\(aviso\.chat, \{ text: aviso\.text, edit:/,
   'La confirmación de .actualizar no debe editar el mensaje anterior.'
 );
