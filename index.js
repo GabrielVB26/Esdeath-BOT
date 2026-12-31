@@ -2680,7 +2680,25 @@ case 'doxear': {
 
   const aleatorio = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
   const elegir = valores => valores[aleatorio(0, valores.length - 1)];
-  const pais = elegir(['Venezuela', 'Canadá', 'España', 'Japón', 'Chile', 'Argentina', 'Brasil', 'México']);
+  const miembroObjetivo = groupMembers.find(p => p?.id === objetivo || p?.lid === objetivo);
+  const numeroObjetivo = obtenerNumeroRealAntifalsos([
+    objetivo,
+    miembroObjetivo?.phoneNumber,
+    miembroObjetivo?.id
+  ]) || '';
+  const codigosPais = [
+    ['593', 'Ecuador'], ['591', 'Bolivia'], ['595', 'Paraguay'], ['598', 'Uruguay'],
+    ['58', 'Venezuela'], ['57', 'Colombia'], ['55', 'Brasil'], ['54', 'Argentina'],
+    ['56', 'Chile'], ['52', 'México'], ['51', 'Perú'], ['34', 'España'],
+    ['81', 'Japón'], ['44', 'Reino Unido'], ['33', 'Francia'], ['49', 'Alemania'],
+    ['1', 'Estados Unidos/Canadá']
+  ];
+  const codigoPais = codigosPais.find(([codigo]) => numeroObjetivo.startsWith(codigo));
+  const pais = codigoPais?.[1] || 'No disponible';
+  const telefono = codigoPais && numeroObjetivo
+    ? '+' + codigoPais[0] + ' ' + '•'.repeat(Math.max(3, numeroObjetivo.length - codigoPais[0].length - 3))
+      + numeroObjetivo.slice(-3)
+    : 'No disponible';
   const latitud = (Math.random() * 180 - 90).toFixed(4);
   const longitud = (Math.random() * 360 - 180).toFixed(4);
   const coordenadas = Math.abs(Number(latitud)).toFixed(4) + '° ' + (Number(latitud) >= 0 ? 'N' : 'S')
@@ -2690,10 +2708,8 @@ case 'doxear': {
     + aleatorio(0, 65535).toString(16) + '::'
     + aleatorio(0, 65535).toString(16) + ':'
     + aleatorio(0, 65535).toString(16);
-  const telefono = '+1 202-555-01' + String(aleatorio(0, 99)).padStart(2, '0');
   const puertaEnlace = '192.0.2.' + aleatorio(1, 254);
   const dns = '203.0.113.' + aleatorio(1, 254);
-  const sistema = elegir(['Android 15', 'iOS 26', 'Windows 11', 'Linux']);
   const mac = '02:' + Array.from({ length: 5 }, () => aleatorio(0, 255).toString(16).padStart(2, '0')).join(':').toUpperCase();
   const puertosDisponibles = [53, 80, 443, 3000, 5222, 8080, 8443, 8888];
   const puertos = [];
@@ -2706,25 +2722,22 @@ case 'doxear': {
   const etiquetaObjetivo = objetivo.split('@')[0].split(':')[0];
 
   const reporte = [
-    '[DOXEO COMPLETADO]',
-    '',
-    'SIMULACIÓN: todos los datos de este informe son ficticios.',
+    '❄️ *DOXEO COMPLETADO*',
     '',
     'Objetivo: @' + etiquetaObjetivo,
-    'Estado: Conexión simulada',
+    'Estado: Conexión establecida',
     'IPv4: ' + ipv4,
     'IPv6: ' + ipv6,
-    'País: ' + pais + ' (simulado)',
-    'Coordenadas aprox.: ' + coordenadas + ' (simuladas)',
-    'Teléfono vinculado: ' + telefono + ' (ficticio)',
+    'País: ' + pais,
+    'Coordenadas aprox.: ' + coordenadas,
+    'Teléfono vinculado: ' + telefono,
     'Puerta de enlace: ' + puertaEnlace,
     'DNS primario: ' + dns,
     'Puertos: ' + puertos.join(', '),
-    'Sistema: ' + sistema + ' (simulado)',
     'MAC: ' + mac,
-    'Saltos de red: ' + saltos + ' nodos simulados',
+    'Saltos de red: ' + saltos + ' nodos',
     '',
-    'Estado del análisis: COMPLETADO (SIMULACIÓN)'
+    'Estado del análisis: COMPLETADO'
   ].join('\n');
 
   await sock.sendMessage(from, { text: reporte, mentions: [objetivo] });
