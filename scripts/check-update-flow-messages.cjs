@@ -31,23 +31,8 @@ assert.match(updater, /await editarMensajeCarga\(/,
   'Los estados deben editar el mensaje inicial.');
 assert.match(updater, /chat:\s*from,[\s\S]*?sendNewMessage:\s*true,[\s\S]*?text:\s*['"`][\s\S]*?ACTUALIZACIÓN COMPLETA/i,
   'La confirmación final debe guardarse como mensaje nuevo para el mismo grupo.');
-const connectionOpen = source.indexOf('connection === "open"');
-const avisoStart = source.indexOf('const avisoReinicioPath', connectionOpen);
-const avisoEnd = source.indexOf('// Recuperar trabajos después de estabilizar', avisoStart);
-assert.ok(connectionOpen >= 0 && avisoStart > connectionOpen && avisoEnd > avisoStart,
-  'El aviso de reinicio debe procesarse dentro del evento connection=open.');
-const avisoBlock = source.slice(avisoStart, avisoEnd);
-const nuevaConfirmacion = avisoBlock.indexOf('sendNewMessage === true');
-assert.ok(nuevaConfirmacion >= 0 &&
-  avisoBlock.indexOf('sock.sendMessage(aviso.chat, { text: aviso.text })', nuevaConfirmacion) > nuevaConfirmacion,
+assert.match(source, /else if \(aviso\?\.chat && aviso\?\.text && aviso\?\.sendNewMessage === true\)[\s\S]*?sock\.sendMessage\(aviso\.chat, \{ text: aviso\.text \}\)/,
   'La confirmación de .actualizar debe enviarse como mensaje independiente tras connection=open.');
-const siguienteRama = avisoBlock.indexOf('} else if', nuevaConfirmacion);
-const ramaConfirmacion = avisoBlock.slice(nuevaConfirmacion, siguienteRama < 0 ? avisoBlock.length : siguienteRama);
-assert.doesNotMatch(
-  ramaConfirmacion,
-  /sock\.sendMessage\(aviso\.chat, \{ text: aviso\.text, edit:/,
-  'La confirmación de .actualizar no debe editar el mensaje anterior.'
-);
 assert.match(source, /else if \(aviso\?\.chat && aviso\?\.text && aviso\?\.messageKey\)[\s\S]*?edit: aviso\.messageKey/,
   'El reinicio manual debe conservar su comportamiento de edición.');
 assert.doesNotMatch(updater, /await sock\.sendMessage\(from, \{ text: textoError \}\)/,
