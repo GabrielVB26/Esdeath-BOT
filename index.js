@@ -2523,11 +2523,10 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
       new vm.Script(fs.readFileSync(path.join(cwd, 'index.js'), 'utf8'), {
         filename: path.join(cwd, 'index.js')
       });
-      console.log('[UPDATE] Ejecutando verificaciones específicas del actualizador...');
-      require(path.join(cwd, 'scripts', 'check-release-sync.cjs'));
-      require(path.join(cwd, 'scripts', 'check-update-restart.cjs'));
-      require(path.join(cwd, 'scripts', 'check-update-flow-messages.cjs'));
-      require(path.join(cwd, 'scripts', 'check-update-low-memory.cjs'));
+      console.log('[UPDATE] Verificando dependencias, compatibilidad de Baileys y todas las pruebas del proyecto...');
+      await ejecutarComando(process.execPath, [
+        path.join(cwd, 'scripts', 'check-update-installation.cjs')
+      ], { cwd, timeout: 600000 });
       fs.writeFileSync(path.join(cwd, '.esdeath-update-pending-commit'), remoto + '\n', 'utf8');
 
       // Guardar el destino del aviso final: el nuevo proceso lo enviará solo
