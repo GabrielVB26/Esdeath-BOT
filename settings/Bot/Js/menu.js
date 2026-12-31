@@ -92,6 +92,7 @@ const Menu = () => `❄️ *ESDEATH-BOT*
 │ *calcular* - calculadora
 │ *fuente* - estilos de texto
 │ *noticias* - noticias clave
+│ *doxear* - simula un doxeo
 ╰────────────
 
 ❄️ *ESDEATH-BOT* · *HIKARU*`;
