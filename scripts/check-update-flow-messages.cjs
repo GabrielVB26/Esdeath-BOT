@@ -29,10 +29,12 @@ for (const stage of stages) {
 }
 assert.match(updater, /await editarMensajeCarga\(/,
   'Los estados deben editar el mensaje inicial.');
-assert.match(updater, /chat:\s*from,[\s\S]*?messageKey:\s*mensajeCarga\.key,[\s\S]*?text:\s*['"`][\s\S]*?ACTUALIZACIÓN COMPLETA/i,
-  'La confirmación final debe guardarse para el mismo grupo y mensaje.');
-assert.match(source, /else if \(connection === "open"\)[\s\S]*?sock\.sendMessage\(aviso\.chat, \{ text: aviso\.text, edit: aviso\.messageKey \}\)/,
-  'La confirmación final solo se envía después de connection=open.');
+assert.match(updater, /chat:\s*from,[\s\S]*?sendNewMessage:\s*true,[\s\S]*?text:\s*['"`][\s\S]*?ACTUALIZACIÓN COMPLETA/i,
+  'La confirmación final debe guardarse como mensaje nuevo para el mismo grupo.');
+assert.match(source, /else if \(aviso\?\.chat && aviso\?\.text && aviso\?\.sendNewMessage === true\)[\s\S]*?sock\.sendMessage\(aviso\.chat, \{ text: aviso\.text \}\)/,
+  'La confirmación de .actualizar debe enviarse como mensaje independiente tras connection=open.');
+assert.match(source, /else if \(aviso\?\.chat && aviso\?\.text && aviso\?\.messageKey\)[\s\S]*?edit: aviso\.messageKey/,
+  'El reinicio manual debe conservar su comportamiento de edición.');
 assert.doesNotMatch(updater, /await sock\.sendMessage\(from, \{ text: textoError \}\)/,
   'Los errores del reinicio no deben crear un segundo mensaje.');
 assert.doesNotMatch(updater, /Bot-Hosting aceptó la solicitud\. Estoy esperando/,
