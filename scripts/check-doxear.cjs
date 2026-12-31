@@ -10,6 +10,11 @@ const menu = fs.readFileSync(path.join(root, 'settings/Bot/Js/menu.js'), 'utf8')
 assert.match(index, /dox:\s*'doxear'/, 'El alias inglés .dox debe apuntar a doxear.');
 assert.match(index, /'opinar',\s*'doxear',/, 'doxear debe estar permitido.');
 assert.match(index, /case 'doxear':/, 'Debe existir el handler de doxear.');
+const doxStart = index.indexOf("case 'doxear':");
+const doxEnd = index.indexOf('// Comandos públicos para compartir las redes oficiales y el repositorio.', doxStart);
+assert.ok(doxStart >= 0 && doxEnd > doxStart, 'El handler de doxear debe estar completo.');
+assert.doesNotMatch(index.slice(doxStart, doxEnd), /quoted:\s*info/,
+  'El mensaje inicial debe mostrar únicamente el título y la animación.');
 assert.match(index, /framesDoxeo\s*=\s*\[/, 'Debe usar una animación de seis cuadros.');
 assert.match(index, /\}, 850\)/, 'La animación debe mantener el intervalo de .actualizar.');
 assert.match(index, /198\.51\.100\./, 'La IPv4 debe usar un rango reservado para documentación.');
