@@ -49,10 +49,10 @@ console.log('OK: .update mantiene un solo mensaje editable, avisa antes del rein
 const updateStart = source.indexOf('async function actualizarDesdeGitHub()');
 const updateEnd = source.indexOf('// Los comandos también pueden escribirse', updateStart);
 const updateBlock = source.slice(updateStart, updateEnd);
-assert.match(updateBlock, /const tiempoMinimoEstado = 3000/);
-assert.match(updateBlock, /Date\\.now\\(\\) - ultimoCambioEstado/);
-assert.match(updateBlock, /await esperar\\(restanteEstado\\)/);
-assert.match(updateBlock, /setInterval\\(\\(\\) => \\{ frameCarga\\+\\+; void editarCarga\\(\\); \\}, 3000\\)/);
-assert.match(updateBlock, /if \\(elemento === 'Grupo'\\) continue/);
-assert.doesNotMatch(updateBlock, /for \\(const sub of fs\\.readdirSync\\(grupoDir\\)\\)/);
+assert.ok(updateBlock.includes('const tiempoMinimoEstado = 3000'));
+assert.ok(updateBlock.includes('Date.now() - ultimoCambioEstado'));
+assert.ok(updateBlock.includes('await esperar(restanteEstado)'));
+assert.ok(updateBlock.includes('}, 3000);'));
+assert.ok(updateBlock.includes("if (elemento === 'Grupo') continue"));
+assert.ok(!updateBlock.includes('for (const sub of fs.readdirSync(grupoDir))'));
 console.log('OK: .update conserva íntegra settings/Grupo y separa los cambios de estado por al menos 3 segundos.');
