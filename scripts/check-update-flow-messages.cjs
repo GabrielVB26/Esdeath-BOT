@@ -29,7 +29,7 @@ for (const stage of stages) {
   previous = match.index;
 }
 
-const updateConditionAnchor = /if \\(local && local === remoto(?:\\s*&&\\s*[^)]*)?\\) \\{[\\s\\S]*?return;\\s*\\}/;
+const updateConditionAnchor = /if \(local && local === remoto(?:\s*&&\s*[^)]*)?\) \{[\s\S]*?return;\s*\}/;
 assert.match(source, updateConditionAnchor,
   'La comprobación de versión debe admitir condiciones adicionales de sincronización.');
 assert.ok(updateFlowAdapter.includes(String.raw`remoto(?:\s*&&\s*[^)]*)?`),
