@@ -46,7 +46,7 @@ if (!source.includes("await editarMensajeCarga('❄️ *Actualización disponibl
   source = source.replace(anchor, match => `${match}\n\n      await editarMensajeCarga('❄️ *Actualización disponible.*\\n\\nPreparando la nueva versión...');`);
 }
 if (!source.includes("await editarMensajeCarga('❄️ *Aplicando actualización...*")) {
-  const anchor = /if \(local && local === remoto(?:\s*&&\s*[^)]*)?\) \{[\s\S]*?return;\s*\}/;
+  const anchor = /      \/\/ Copia de seguridad del código y datos locales antes de reemplazar archivos\./;
   if (!anchor.test(source)) throw new Error('No encontré el punto de aplicación para informar su comienzo.');
   source = source.replace(anchor, "      await editarMensajeCarga('❄️ *Aplicando actualización...*\\n\\nIncorporando los archivos de la nueva versión.');\n\n" + '      // Copia de seguridad del código y datos locales antes de reemplazar archivos.');
 }
