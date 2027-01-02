@@ -2662,15 +2662,14 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
       // Confirmar la instalación y dejar tiempo para leer el resultado.
       await editarMensajeCarga('📥 *ACTUALIZACIÓN INSTALADA CORRECTAMENTE*');
       await esperar(5000);
-      if (nodeModulesBackedUp && nodeModulesBackupPath) {
-        fs.rmSync(nodeModulesBackupPath, { recursive: true, force: true });
-        nodeModulesBackedUp = false;
-      }
-
       // Detener y quitar la animación antes del reinicio real.
       // La confirmación de funcionamiento llegará en un mensaje nuevo al reconectar.
       await detenerAnimacionCarga();
       await editarMensajeCarga('♻️ *REINICIANDO EL BOT*');
+      if (nodeModulesBackedUp && nodeModulesBackupPath) {
+        fs.rmSync(nodeModulesBackupPath, { recursive: true, force: true });
+        nodeModulesBackedUp = false;
+      }
 
       // El destino de la confirmación final queda guardado antes de reiniciar.
       // El proceso nuevo la enviará en este mismo grupo tras reconectar WhatsApp.
