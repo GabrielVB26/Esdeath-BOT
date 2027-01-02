@@ -24,7 +24,7 @@ const helper = `    const editarMensajeCarga = async (texto) => {
     };
 `;
 if (!source.includes('const editarMensajeCarga = async (texto)')) {
-  const anchor = /    const detenerAnimacionCarga = async \(\) => \{[\s\S]*?\n    \};/;
+  const anchor = /if \(local && local === remoto(?:\s*&&\s*[^)]*)?\) \{[\s\S]*?return;\s*\}/;
   if (!anchor.test(source)) throw new Error('No encontré la función que detiene la animación de actualización.');
   source = source.replace(anchor, match => `${match}\n${helper.trimEnd()}`);
 }
@@ -32,7 +32,7 @@ if (!source.includes('const editarMensajeCarga = async (texto)')) {
 source = source.replace(/'usdt','paralelo','canal'/g, "'usdt','canal'");
 source = source.replace(/'usdt', 'paralelo',/g, "'usdt',");
 
-const oldNoUpdate = /if \(local && local === remoto\) \{\s*await esperarMinimoAnimacion\(\);\s*await detenerAnimacionCarga\(\);\s*await sock\.sendMessage\(from, \{ text: '[^']*YA ESTÁ ACTUALIZADO[^']*', edit: mensajeCarga\.key \}\);\s*return;\s*\}/;
+const oldNoUpdate = /if \(local && local === remoto(?:\s*&&\s*[^)]*)?\) \{\s*await esperarMinimoAnimacion\(\);\s*await detenerAnimacionCarga\(\);\s*await sock\.sendMessage\(from, \{ text: '[^']*YA ESTÁ ACTUALIZADO[^']*', edit: mensajeCarga\.key \}\);\s*return;\s*\}/;
 if (oldNoUpdate.test(source)) {
   source = source.replace(oldNoUpdate, `if (local && local === remoto) {
         await esperarMinimoAnimacion();
@@ -41,12 +41,12 @@ if (oldNoUpdate.test(source)) {
       }`);
 }
 if (!source.includes("await editarMensajeCarga('❄️ *Actualización disponible.*")) {
-  const anchor = /if \(local && local === remoto\) \{[\s\S]*?return;\s*\}/;
+  const anchor = /if \(local && local === remoto(?:\s*&&\s*[^)]*)?\) \{[\s\S]*?return;\s*\}/;
   if (!anchor.test(source)) throw new Error('No encontré la comprobación de versión para insertar el estado de actualización disponible.');
   source = source.replace(anchor, match => `${match}\n\n      await editarMensajeCarga('❄️ *Actualización disponible.*\\n\\nPreparando la nueva versión...');`);
 }
 if (!source.includes("await editarMensajeCarga('❄️ *Aplicando actualización...*")) {
-  const anchor = /      \/\/ Copia de seguridad del código y datos locales antes de reemplazar archivos\./;
+  const anchor = /if \(local && local === remoto(?:\s*&&\s*[^)]*)?\) \{[\s\S]*?return;\s*\}/;
   if (!anchor.test(source)) throw new Error('No encontré el punto de aplicación para informar su comienzo.');
   source = source.replace(anchor, "      await editarMensajeCarga('❄️ *Aplicando actualización...*\\n\\nIncorporando los archivos de la nueva versión.');\n\n" + '      // Copia de seguridad del código y datos locales antes de reemplazar archivos.');
 }
