@@ -14,7 +14,7 @@ const section = (start, end) => {
 const ghosts = section("case 'fantasmas': case 'ghosts': {", "case 'ejecutarfantasmas': case 'purga': {");
 assert.match(ghosts, /👻 \*FANTASMAS\*/);
 assert.match(ghosts, /return `│ \$\{formatoNumeroVE\(i \+ 1, 0\)\}\. @\$\{numero\} · \$\{formatoNumeroVE\(p\.mensajes, 0\)\}`/);
-assert.doesNotMatch(ghosts.slice(ghosts.indexOf('const lista ='), ghosts.indexOf('const texto =')), /mensajes/);
+assert.doesNotMatch(ghosts, /@\$\{numero\} · \$\{formatoNumeroVE\(p\.mensajes, 0\)\} mensajes/);
 
 const top = section("case 'top': {", "case 'fantasmas': case 'ghosts': {");
 assert.match(top, /FALTA UN TEMA/);
