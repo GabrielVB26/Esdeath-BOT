@@ -1534,7 +1534,7 @@ sock.ev.on('messages.upsert', ({ messages = [], type } = {}) => {
 
 sock.ev.on('messages.upsert', async m => {
  try {
- if (globalThis.__ESDEATH_UPDATE_IN_PROGRESS) return;
+ if (globalThis.__ESDEATH_UPDATE_IN_PROGRESS || Date.now() < (globalThis.__ESDEATH_IGNORE_INDEX_RELOAD_UNTIL || 0)) return;
  // Guardar el objeto original de cada sticker recibido antes de procesar
  // comandos. El quotedMessage de WhatsApp puede omitir el audio del sticker.
  const cacheStickersEntrantes = require('./fuction/sticker/inbound-sticker-cache.cjs');
@@ -2701,6 +2701,7 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
       // El proceso nuevo la enviará en este mismo grupo tras reconectar WhatsApp.
       reinicioProgramado = true;
     } catch (e) {
+      globalThis.__ESDEATH_IGNORE_INDEX_RELOAD_UNTIL = Date.now() + 15000;
       await esperarMinimoAnimacion();
       console.error('[UPDATE] Error:', e?.stack || e);
       if (nodeModulesBackedUp && nodeModulesBackupPath && fs.existsSync(nodeModulesBackupPath)) {
