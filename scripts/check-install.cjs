@@ -55,7 +55,7 @@ if (!packageData || typeof packageData !== 'object' || Array.isArray(packageData
 
 const engineRequirement = packageData.engines?.node;
 const minimumNodeVersion = typeof engineRequirement === 'string'
-  ? engineRequirement.match(/^>=\s*(\\d+)\\.(\\d+)\\.(\\d+)$/)
+  ? engineRequirement.match(/^>=\s*(\d+)\.(\d+)\.(\d+)$/)
   : null;
 if (!minimumNodeVersion) {
   throw new Error('El requisito engines.node debe declarar una versión mínima exacta, por ejemplo >=22.18.0.');
