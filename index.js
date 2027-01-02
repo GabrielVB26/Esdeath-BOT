@@ -3723,7 +3723,7 @@ case 'fantasmas': case 'ghosts': {
     const numero = obtenerNumeroRealAntifalsos([
       miembro?.phoneNumber, miembro?.id, miembro?.lid, p.id, ...aliasTelefono
     ]) || String(p.id).split('@')[0].split(':')[0];
-    const jidMencion = /^\\d+$/.test(String(numero))
+    const jidMencion = /^\d+$/.test(String(numero))
       ? `${numero}@s.whatsapp.net`
       : p.id;
     return {
