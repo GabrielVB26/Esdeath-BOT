@@ -39,7 +39,7 @@ assert.ok(updateFlowAdapter.includes('Se omitió el estado opcional de actualiza
   'La ausencia de un estado informativo no debe cancelar la instalación.');
 assert.ok(updateFlowAdapter.includes('ESDEATH_IGNORE_INDEX_RELOAD_UNTIL'),
   'El adaptador debe proteger el monitor durante una restauración.');
-assert.ok(updater.includes('globalThis.__ESDEATH_IGNORE_INDEX_RELOAD_UNTIL = Date.now() + 15000'),
+assert.ok(updater.includes('globalThis.__ESDEATH_IGNORE_INDEX_RELOAD_UNTIL = Date.now() + 60000'),
   'Un fallo de actualización debe proteger el proceso mientras se restaura index.js.');
 assert.ok(source.includes('Date.now() < (globalThis.__ESDEATH_IGNORE_INDEX_RELOAD_UNTIL || 0)'),
   'El monitor no debe apagar el bot por el cambio controlado de una restauración.');
