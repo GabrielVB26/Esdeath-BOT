@@ -2345,7 +2345,7 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
     const editarCarga = async () => {
       if (!mensajeCarga || editandoCarga) return;
       editandoCarga = true;
-      try { await sock.sendMessage(from, { text: textoCarga(), edit: mensajeCarga.key }); } catch {}
+      try { await sock.sendMessage(from, { text: textoCarga(), edit: mensajeCarga.key }); ultimoCambioEstado = Date.now(); } catch {}
       finally { editandoCarga = false; }
     };
     const detenerAnimacionCarga = async () => {
