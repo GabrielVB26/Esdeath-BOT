@@ -2609,6 +2609,7 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
       fs.writeFileSync(avisoReinicioPath, JSON.stringify({
         chat: from,
         messageKey: mensajeCarga.key,
+        sendNewMessage: true,
         createdAt: new Date().toISOString(),
         expiresAt: Date.now() + 24 * 60 * 60 * 1000,
         text: '❄️ *ACTUALIZACIÓN COMPLETA*\n\n⚔️ Esdeath-BOT lista.'
