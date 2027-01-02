@@ -154,6 +154,19 @@ if (restartPattern.test(source)) {
   throw new Error('No encontré el comando .reiniciar para adaptarlo.');
 }
 
+// Reemplazar el watcher ya registrado en el proceso actual. El index.js en disco
+// todavía no está cargado en memoria; sin esto, el watcher antiguo ejecutaría
+// process.exit() después de un rollback aunque el archivo ya se haya restaurado.
+globalThis.__ESDEATH_IGNORE_INDEX_RELOAD_UNTIL = Date.now() + 60000;
+fs.unwatchFile('./index.js');
+fs.watchFile('./index.js', (curr, prev) => {
+  if (curr.mtime.getTime() !== prev.mtime.getTime()) {
+    if (globalThis.__ESDEATH_UPDATE_IN_PROGRESS || Date.now() < (globalThis.__ESDEATH_IGNORE_INDEX_RELOAD_UNTIL || 0)) return;
+    console.log('[❗] ¡Atención Esdeath! El archivo Index fue modificado. Reiniciando...');
+    process.exit();
+  }
+});
+
 fs.writeFileSync(file, source, 'utf8');
 require('./esdeath-apply-update-flow.cjs');
 console.log('[REINICIO] Adaptador aplicado.');
