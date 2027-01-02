@@ -2313,7 +2313,7 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
     const backupDir = path.join(tempRoot, 'backup');
     const preservar = new Set([
       'settings/Grupo', 'settings/cache', 'settings/settings.json', 'settings/estadoBot.json',
-      'session', '.env', 'README.md', '.esdeath-update-commit', '.esdeath-update-pending-commit', '.esdeath-restart-notice.json',
+      'session', '.env', 'README.md', '.esdeath-update-commit', '.esdeath-update-pending-commit', '.esdeath-restart-notice.json', '.esdeath-dependencies-hash',
     ]);
     let lockFd = null;
     let lockAcquired = false;
@@ -2323,6 +2323,8 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
     let recuperacionIntentada = false;
     let reinicioProgramado = false;
     let dependenciasCambiaron = false;
+    let dependenciasHashRemoto = '';
+    let helpersCambiaron = false;
     let nodeModulesBackupPath = null;
     let nodeModulesBackedUp = false;
     let animacionTimer = null;
@@ -2404,7 +2406,7 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
     };
     const limpiarCodigoActual = () => {
       for (const nombre of fs.readdirSync(cwd)) {
-        if (nombre === 'node_modules' || nombre === '.esdeath-update.lock' || nombre === 'session' || nombre === '.env' || nombre === 'README.md' || nombre === '.esdeath-update-commit' || nombre === '.esdeath-update-pending-commit' || nombre === '.esdeath-restart-notice.json') continue;
+        if (nombre === 'node_modules' || nombre === '.esdeath-update.lock' || nombre === 'session' || nombre === '.env' || nombre === 'README.md' || nombre === '.esdeath-update-commit' || nombre === '.esdeath-update-pending-commit' || nombre === '.esdeath-restart-notice.json' || nombre === '.esdeath-dependencies-hash') continue;
         if (nombre === 'settings') {
           const settingsDir = path.join(cwd, 'settings');
           if (!fs.existsSync(settingsDir)) continue;
@@ -2550,8 +2552,33 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
       });
       const remoto = String(remotoResultado.stdout || '').trim();
       if (!/^[a-f0-9]{40}$/i.test(remoto)) throw new Error('Git no devolvió un identificador válido de la versión.');
-      // Comparar manifiestos antes de reemplazar el código.
-      dependenciasCambiaron = ['package.json', 'package-lock.json'].some(nombre => {
+      // Comparar el código auxiliar y el estado real de las dependencias.
+      // Esto permite completar una actualización iniciada por una versión antigua
+      // del actualizador, que no copiaba los helpers ni registraba el estado de npm.
+      const hashManifiestos = directorio => {
+        const crypto = require('node:crypto');
+        const hash = crypto.createHash('sha256');
+        for (const nombre of ['package.json', 'package-lock.json']) {
+          const archivo = path.join(directorio, nombre);
+          hash.update(nombre);
+          hash.update(fs.existsSync(archivo) ? fs.readFileSync(archivo) : '<missing>');
+        }
+        return hash.digest('hex');
+      };
+      dependenciasHashRemoto = hashManifiestos(checkoutDir);
+      let hashDependenciasInstaladas = '';
+      try {
+        hashDependenciasInstaladas = fs.readFileSync(path.join(cwd, '.esdeath-dependencies-hash'), 'utf8').trim();
+      } catch {}
+      dependenciasCambiaron =
+        hashManifiestos(cwd) !== dependenciasHashRemoto ||
+        hashDependenciasInstaladas !== dependenciasHashRemoto ||
+        !fs.existsSync(path.join(cwd, 'node_modules'));
+      helpersCambiaron = [
+        'esdeath-restart-manager.cjs',
+        'esdeath-apply-restart-adapter.cjs',
+        'esdeath-apply-update-flow.cjs'
+      ].some(nombre => {
         const localPath = path.join(cwd, nombre);
         const remotoPath = path.join(checkoutDir, nombre);
         if (!fs.existsSync(localPath) || !fs.existsSync(remotoPath)) return fs.existsSync(localPath) !== fs.existsSync(remotoPath);
@@ -2562,7 +2589,7 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
       }
       let local = '';
       try { local = fs.readFileSync(path.join(cwd, '.esdeath-update-commit'), 'utf8').trim(); } catch {}
-      if (local && local === remoto && !dependenciasCambiaron) {
+      if (local && local === remoto && !dependenciasCambiaron && !helpersCambiaron) {
         await esperarMinimoAnimacion();
         await editarMensajeCarga('☑️ *TODO ESTÁ ACTUALIZADO*\n\nYa tienes la versión más reciente del bot.');
         await esperar(5000);
@@ -2731,6 +2758,16 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
         } catch (errorAntiFalsos) {
           console.log('[ANTIFALSOS] No se pudieron reanudar todos los temporizadores tras la actualización:', errorAntiFalsos?.message || errorAntiFalsos);
         }
+      }
+    }
+
+    // Registrar qué manifiestos quedaron instalados solo después de confirmar
+    // que el código nuevo está listo para reiniciar. Si hubo rollback, no se marca.
+    if (reinicioProgramado && dependenciasCambiaron) {
+      try {
+        fs.writeFileSync(path.join(cwd, '.esdeath-dependencies-hash'), dependenciasHashRemoto + '\\n', 'utf8');
+      } catch (errorHash) {
+        console.error('[UPDATE] No se pudo guardar el estado de dependencias:', errorHash?.message || errorHash);
       }
     }
 
