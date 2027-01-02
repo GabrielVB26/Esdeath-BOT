@@ -9,7 +9,7 @@ const Menu = () => `❄️ *ESDEATH-BOT*
 │ *antilink2* - bloquea links
 │ *antispam* - evita spam
 │ *antifalsos* - filtra números
-│ *autoaceptar* - acepta números permitidos
+│ *autoaceptar* - acepta permitidos
 │ *welcome* - bienvenida
 │ *editwelcome* - edita normas
 │ *modoadmin* - solo admins
