@@ -44,10 +44,16 @@ assert.ok(adapter.includes("require('./esdeath-apply-update-flow.cjs')"),
   'Los cambios locales deben reaplicarse después de descargar el código remoto.');
 assert.ok(updateBlock.includes('require(adaptadorReinicioPath)'),
   'El adaptador actualizado debe reaplicarse después de copiar los archivos del repositorio.');
-assert.ok(!updateBlock.includes("'esdeath-restart-manager.cjs'") &&
-  !updateBlock.includes("'esdeath-apply-restart-adapter.cjs'") &&
-  !updateBlock.includes("'esdeath-apply-update-flow.cjs'"),
-  'Los helpers deben sincronizarse desde el repositorio, no conservar versiones antiguas.');
+const preserveStart = updateBlock.indexOf('const preservar = new Set([');
+const preserveEnd = updateBlock.indexOf(']);', preserveStart);
+const preserveBlock = updateBlock.slice(preserveStart, preserveEnd);
+assert.ok(preserveStart >= 0 && preserveEnd > preserveStart);
+assert.doesNotMatch(preserveBlock, /esdeath-restart-manager|esdeath-apply-restart-adapter|esdeath-apply-update-flow/);
+const cleanupStart = updateBlock.indexOf('const limpiarCodigoActual');
+const cleanupEnd = updateBlock.indexOf('const copiarCheckout', cleanupStart);
+const cleanupBlock = updateBlock.slice(cleanupStart, cleanupEnd);
+assert.doesNotMatch(cleanupBlock, /nombre === 'esdeath-restart-manager|nombre === 'esdeath-apply-restart-adapter|nombre === 'esdeath-apply-update-flow/,
+  'Los helpers deben reemplazarse con los archivos actuales del repositorio.');
 
 console.log('OK: .update mantiene un solo mensaje editable, avisa antes del reinicio y confirma en el mismo grupo tras reconectar.');
 
