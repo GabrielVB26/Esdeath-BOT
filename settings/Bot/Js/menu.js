@@ -71,7 +71,7 @@ const Menu = () => `❄️ *ESDEATH-BOT*
 │ *dolar* - todas las tasas
 │ *bcv* - dólar oficial
 │ *euro* - euro oficial
-│ *usdt* - precio USDT
+│ *usdt* - precio de usdt
 ╰────────────
 
 ╭─〔 💬 *COMUNIDAD* 〕
