@@ -2508,7 +2508,6 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
       fs.writeFileSync(avisoReinicioPath, JSON.stringify({
         chat: from,
         messageKey: mensajeCarga.key,
-        sendNewMessage: true,
         createdAt: new Date().toISOString(),
         expiresAt: Date.now() + 24 * 60 * 60 * 1000,
         text: '❄️ *ACTUALIZACIÓN COMPLETA*\n\n⚔️ Esdeath-BOT lista.'
@@ -3401,6 +3400,7 @@ case 'reiniciar': {
     chat: from,
     messageKey: mensajeReinicio.key,
     sendNewMessage: true,
+    sendNewMessage: true,
     createdAt: new Date().toISOString(),
     expiresAt: Date.now() + 24 * 60 * 60 * 1000,
     text: '❄️ *ESDEATH-BOT*\n\n✅ ¡Bot reiniciado correctamente!\n🧊 Conexión restablecida.'
@@ -3575,20 +3575,20 @@ ${filas.join('\n')}
 
 case 'top': {
   if (!isGroup) return enviar('❄️ Este comando solo funciona en grupos.');
-  if (!q.trim()) return enviar('⚠️ *FALTA UN TEMA*\\n\\nEjemplo: .top amigos');
+  if (!q.trim()) return enviar('⚠️ *FALTA UN TEMA*\n\nEjemplo: .top amigos');
   const tema = obtenerTemaTop(q).slice(0, 60);
   const seleccionados = seleccionarUsuariosAleatorios(groupMembers, 10);
   if (!seleccionados.length) return enviar('❄️ No hay miembros disponibles para crear el top.');
   const filas = seleccionados.map((miembro, indice) =>
-    \`│ \${indice + 1}. @\${String(miembro.id).split('@')[0].split(':')[0]}\`
-  ).join('\\n');
+    `│ ${indice + 1}. @${String(miembro.id).split('@')[0].split(':')[0]}`
+  ).join('\n');
   return sock.sendMessage(from, {
-    text: \`╭─〔 🏆 *TOP 10* 〕
+    text: `╭─〔 🏆 *TOP 10* 〕
 │
-│ 🎯 *Tema:* \${tema}
+│ 🎯 *Tema:* ${tema}
 │
-\${filas}
-╰────────────────────\`,
+${filas}
+╰────────────────────`,
     mentions: seleccionados.map(miembro => miembro.id)
   }, { quoted: info });
 }
@@ -3622,24 +3622,24 @@ case 'fantasmas': case 'ghosts': {
       const numero = obtenerNumeroRealAntifalsos([
         miembro?.phoneNumber, miembro?.id, miembro?.lid, p.id
       ]) || String(p.id).split('@')[0].split(':')[0];
-      return \`│ \${formatoNumeroVE(i + 1, 0)}. @\${numero} · \${formatoNumeroVE(p.mensajes, 0)}\`;
+      return `│ ${formatoNumeroVE(i + 1, 0)}. @${numero} · ${formatoNumeroVE(p.mensajes, 0)}`;
     })
-    .join('\\n');
-  const texto = \`╭─〔 👻 *FANTASMAS* 〕
+    .join('\n');
+  const texto = `╭─〔 👻 *FANTASMAS* 〕
 │
 │ 👥 *Miembros encontrados:*
-│ \${formatoNumeroVE(fantasmas.length, 0)}
+│ ${formatoNumeroVE(fantasmas.length, 0)}
 │
 │ 📊 *Límite de actividad:*
-│ Menos de \${formatoNumeroVE(limite, 0)}
+│ Menos de ${formatoNumeroVE(limite, 0)}
 ╰────────────────────
 
 *MIEMBROS DETECTADOS*
-\${lista}\${fantasmas.length > 20 ? \`\\n│ … y \${formatoNumeroVE(fantasmas.length - 20, 0)} más.\` : ''}
+${lista}${fantasmas.length > 20 ? `\n│ … y ${formatoNumeroVE(fantasmas.length - 20, 0)} más.` : ''}
 
 │
 │ 🧹 *Para expulsarlos:*
-│ *.ejecutarfantasmas \${formatoNumeroVE(limite, 0)}*\`;
+│ *.ejecutarfantasmas ${formatoNumeroVE(limite, 0)}*`;
   return sock.sendMessage(from, {
     text: texto,
     mentions: fantasmas.slice(0, 20).map(p => p.id)
