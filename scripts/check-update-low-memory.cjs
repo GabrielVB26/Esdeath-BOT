@@ -25,4 +25,10 @@ if (!updater.includes('copiarCheckout()') || !updater.includes('limpiarCodigoAct
 if (!updater.includes('validarSintaxis(checkoutDir)')) throw new Error('Debe validar el checkout descargado antes de considerarlo instalado.');
 if (!updater.includes('copiarRespaldoActualizable(cwd, backupDir)')) throw new Error('El respaldo no debe duplicar node_modules ni los datos locales preservados.');
 if (!updater.includes("'.esdeath-update-pending-commit'")) throw new Error('Debe conservar la versión pendiente hasta reconectar WhatsApp.');
+if (!updater.includes('helpersCambiaron') || !updater.includes('hashDependenciasInstaladas')) {
+  throw new Error('Debe detectar helpers antiguos y dependencias todavía no sincronizadas aunque el commit coincida.');
+}
+if (!updater.includes("'.esdeath-dependencies-hash'")) {
+  throw new Error('Debe conservar el marcador de dependencias instaladas.');
+}
 console.log('OK: .update conserva node_modules y solo sincroniza dependencias si cambian los manifiestos, con recuperación.');
