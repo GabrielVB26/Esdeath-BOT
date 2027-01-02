@@ -3717,16 +3717,21 @@ case 'fantasmas': case 'ghosts': {
     return enviar(`❄️ *REVISIÓN DE FANTASMAS*\n\nNo encontré miembros con menos de *${formatoNumeroVE(limite, 0)} mensajes*.`);
   }
 
-  const lista = fantasmas.slice(0, 20)
-    .map((p, i) => {
-      const miembro = obtenerMiembroPorIdentidad(groupMembers, p.id);
-      const aliasTelefono = [...(equivalenciasLidPn.get(normalizarJid(p.id)) || [])];
-      const numero = obtenerNumeroRealAntifalsos([
-        miembro?.phoneNumber, miembro?.id, miembro?.lid, p.id, ...aliasTelefono
-      ]) || String(p.id).split('@')[0].split(':')[0];
-      return `│ ${formatoNumeroVE(i + 1, 0)}. @${numero} · ${formatoNumeroVE(p.mensajes, 0)}`;
-    })
-    .join('\n');
+  const fantasmasVisibles = fantasmas.slice(0, 20).map((p, i) => {
+    const miembro = obtenerMiembroPorIdentidad(groupMembers, p.id);
+    const aliasTelefono = [...(equivalenciasLidPn.get(normalizarJid(p.id)) || [])];
+    const numero = obtenerNumeroRealAntifalsos([
+      miembro?.phoneNumber, miembro?.id, miembro?.lid, p.id, ...aliasTelefono
+    ]) || String(p.id).split('@')[0].split(':')[0];
+    const jidMencion = /^\\d+$/.test(String(numero))
+      ? `${numero}@s.whatsapp.net`
+      : p.id;
+    return {
+      linea: `│ ${formatoNumeroVE(i + 1, 0)}. @${numero} · ${formatoNumeroVE(p.mensajes, 0)}`,
+      jidMencion
+    };
+  });
+  const lista = fantasmasVisibles.map(p => p.linea).join('\\n');
   const texto = `╭─〔 👻 *FANTASMAS* 〕
 │
 │ 👥 *Miembros encontrados:*
@@ -3744,7 +3749,7 @@ ${lista}${fantasmas.length > 20 ? `\n│ … y ${formatoNumeroVE(fantasmas.lengt
 │ *.ejecutarfantasmas ${formatoNumeroVE(limite, 0)}*`;
   return sock.sendMessage(from, {
     text: texto,
-    mentions: fantasmas.slice(0, 20).map(p => p.id)
+    mentions: fantasmasVisibles.map(p => p.jidMencion)
   }, { quoted: info });
 }
 break;
