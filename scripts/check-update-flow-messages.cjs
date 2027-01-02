@@ -11,6 +11,7 @@ const updaterStart = source.indexOf('async function actualizarDesdeGitHub()');
 const updaterEnd = source.indexOf('// Los comandos también pueden escribirse', updaterStart);
 assert.ok(updaterStart >= 0 && updaterEnd > updaterStart, 'Debe existir el bloque completo de actualización.');
 const updater = source.slice(updaterStart, updaterEnd);
+const updateBlock = updater;
 
 // Validar la estructura del flujo, no frases, emojis ni textos estéticos concretos.
 const stages = [
@@ -41,19 +42,29 @@ assert.doesNotMatch(updater, /Bot-Hosting aceptó la solicitud\. Estoy esperando
   'No debe enviarse un mensaje adicional para el estado pendiente.');
 assert.ok(adapter.includes("require('./esdeath-apply-update-flow.cjs')"),
   'Los cambios locales deben reaplicarse después de descargar el código remoto.');
-assert.ok(source.includes("'esdeath-apply-update-flow.cjs'"),
-  'El adaptador de flujo debe conservarse durante .update.');
+assert.ok(updateBlock.includes('require(adaptadorReinicioPath)'),
+  'El adaptador actualizado debe reaplicarse después de copiar los archivos del repositorio.');
+const preserveStart = updateBlock.indexOf('const preservar = new Set([');
+const preserveEnd = updateBlock.indexOf(']);', preserveStart);
+const preserveBlock = updateBlock.slice(preserveStart, preserveEnd);
+assert.ok(preserveStart >= 0 && preserveEnd > preserveStart);
+assert.doesNotMatch(preserveBlock, /esdeath-restart-manager|esdeath-apply-restart-adapter|esdeath-apply-update-flow/);
+const cleanupStart = updateBlock.indexOf('const limpiarCodigoActual');
+const cleanupEnd = updateBlock.indexOf('const copiarCheckout', cleanupStart);
+const cleanupBlock = updateBlock.slice(cleanupStart, cleanupEnd);
+assert.doesNotMatch(cleanupBlock, /nombre === 'esdeath-restart-manager|nombre === 'esdeath-apply-restart-adapter|nombre === 'esdeath-apply-update-flow/,
+  'Los helpers deben reemplazarse con los archivos actuales del repositorio.');
+
 console.log('OK: .update mantiene un solo mensaje editable, avisa antes del reinicio y confirma en el mismo grupo tras reconectar.');
 
 
 const updateStart = source.indexOf('async function actualizarDesdeGitHub()');
 const updateEnd = source.indexOf('// Los comandos también pueden escribirse', updateStart);
-const updateBlock = source.slice(updateStart, updateEnd);
-assert.ok(updateBlock.includes('const tiempoMinimoEstado = 3000'));
+assert.ok(updateBlock.includes('const tiempoMinimoEstado = 5000'));
 assert.ok(updateBlock.includes('Date.now() - ultimoCambioEstado'));
 assert.ok(updateBlock.includes('await esperar(restanteEstado)'));
-assert.ok(updateBlock.includes('}, 3000);'));
+assert.ok(updateBlock.includes('}, 5000);'));
 assert.ok(updateBlock.includes('ultimoCambioEstado = Date.now();'));
 assert.ok(updateBlock.includes("if (elemento === 'Grupo') continue"));
 assert.ok(!updateBlock.includes('for (const sub of fs.readdirSync(grupoDir))'));
-console.log('OK: .update conserva íntegra settings/Grupo y separa los cambios de estado por al menos 3 segundos.');
+console.log('OK: .update conserva íntegra settings/Grupo y separa los cambios de estado por al menos 5 segundos.');

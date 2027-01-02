@@ -70,9 +70,19 @@ function cargarRegistroDelAll(grupo) {
   let registros = [];
   try {
     if (fs.existsSync(archivo)) {
-      registros = fs.readFileSync(archivo, 'utf8').split(/\\r?\n/)
-        .filter(Boolean).map(linea => JSON.parse(linea))
-        .filter(registro => registro && registro.id && Array.isArray(registro.identidades));
+      const lineas = fs.readFileSync(archivo, 'utf8').split(/\r?\n/).filter(Boolean);
+      registros = lineas.map(linea => {
+        try { return JSON.parse(linea); }
+        catch (error) {
+          console.log('[DELALL] Se omitió una línea de registro dañada:', error?.message || error);
+          return null;
+        }
+      }).filter(registro => registro && registro.id &&
+        (Array.isArray(registro.identities) || Array.isArray(registro.identidades)))
+        .map(registro => ({
+          ...registro,
+          identities: Array.isArray(registro.identities) ? registro.identities : registro.identidades
+        }));
     }
   } catch (error) {
     console.log('[DELALL] No se pudo leer el registro:', error?.message || error);
@@ -86,7 +96,6 @@ function cargarRegistroDelAll(grupo) {
   delAllCache.set(grupo, registros);
   return registros;
 }
-
 function registrarMensajeDelAll(mensaje) {
   const key = mensaje?.key;
   const grupo = String(key?.remoteJid || '');
@@ -1968,7 +1977,7 @@ function programarGuardadoActividad() {
     } catch (e) {
       console.log('[ACTIVIDAD] Error al guardar:', e.message);
     }
-  }, 3000);
+  }, 5000);
   actividadFlushTimer.unref?.();
 }
 
@@ -2305,7 +2314,6 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
     const preservar = new Set([
       'settings/Grupo', 'settings/cache', 'settings/settings.json', 'settings/estadoBot.json',
       'session', '.env', 'README.md', '.esdeath-update-commit', '.esdeath-update-pending-commit', '.esdeath-restart-notice.json',
-      'esdeath-restart-manager.cjs', 'esdeath-apply-restart-adapter.cjs', 'esdeath-apply-update-flow.cjs'
     ]);
     let lockFd = null;
     let lockAcquired = false;
@@ -2314,6 +2322,9 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
     let recuperacionExitosa = false;
     let recuperacionIntentada = false;
     let reinicioProgramado = false;
+    let dependenciasCambiaron = false;
+    let nodeModulesBackupPath = null;
+    let nodeModulesBackedUp = false;
     let animacionTimer = null;
     let mensajeCarga = null;
     let frameCarga = 0;
@@ -2352,7 +2363,7 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
       if (animacionTimer) { clearInterval(animacionTimer); animacionTimer = null; }
       while (editandoCarga) await new Promise(resolve => setTimeout(resolve, 40));
     };
-    const tiempoMinimoEstado = 3000;
+    const tiempoMinimoEstado = 5000;
     let ultimoCambioEstado = 0;
     const editarMensajeCarga = async (texto) => {
       await detenerAnimacionCarga();
@@ -2393,7 +2404,7 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
     };
     const limpiarCodigoActual = () => {
       for (const nombre of fs.readdirSync(cwd)) {
-        if (nombre === 'node_modules' || nombre === '.esdeath-update.lock' || nombre === 'session' || nombre === '.env' || nombre === 'README.md' || nombre === '.esdeath-update-commit' || nombre === '.esdeath-update-pending-commit' || nombre === '.esdeath-restart-notice.json' || nombre === 'esdeath-restart-manager.cjs' || nombre === 'esdeath-apply-restart-adapter.cjs' || nombre === 'esdeath-apply-update-flow.cjs') continue;
+        if (nombre === 'node_modules' || nombre === '.esdeath-update.lock' || nombre === 'session' || nombre === '.env' || nombre === 'README.md' || nombre === '.esdeath-update-commit' || nombre === '.esdeath-update-pending-commit' || nombre === '.esdeath-restart-notice.json') continue;
         if (nombre === 'settings') {
           const settingsDir = path.join(cwd, 'settings');
           if (!fs.existsSync(settingsDir)) continue;
@@ -2469,7 +2480,7 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
       mensajeCarga = await sock.sendMessage(from, { text: textoCarga() }, { quoted: info });
       ultimoCambioEstado = Date.now();
       inicioBusqueda = Date.now();
-      animacionTimer = setInterval(() => { frameCarga++; void editarCarga(); }, 3000);
+      animacionTimer = setInterval(() => { frameCarga++; void editarCarga(); }, 5000);
 
       // Modo de mantenimiento prioritario: detener el trabajo activo, conservar
       // su descriptor junto con los pendientes y reservar el proceso para actualizar.
@@ -2539,12 +2550,19 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
       });
       const remoto = String(remotoResultado.stdout || '').trim();
       if (!/^[a-f0-9]{40}$/i.test(remoto)) throw new Error('Git no devolvió un identificador válido de la versión.');
+      // Comparar manifiestos antes de reemplazar el código.
+      dependenciasCambiaron = ['package.json', 'package-lock.json'].some(nombre => {
+        const localPath = path.join(cwd, nombre);
+        const remotoPath = path.join(checkoutDir, nombre);
+        if (!fs.existsSync(localPath) || !fs.existsSync(remotoPath)) return fs.existsSync(localPath) !== fs.existsSync(remotoPath);
+        return !fs.readFileSync(localPath).equals(fs.readFileSync(remotoPath));
+      });
       if (!fs.existsSync(path.join(checkoutDir, 'package.json')) || !fs.existsSync(path.join(checkoutDir, 'index.js'))) {
         throw new Error('El paquete descargado no contiene una versión válida de Esdeath-BOT.');
       }
       let local = '';
       try { local = fs.readFileSync(path.join(cwd, '.esdeath-update-commit'), 'utf8').trim(); } catch {}
-      if (local && local === remoto) {
+      if (local && local === remoto && !dependenciasCambiaron) {
         await esperarMinimoAnimacion();
         await editarMensajeCarga('☑️ *TODO ESTÁ ACTUALIZADO*\n\nYa tienes la versión más reciente del bot.');
         await esperar(5000);
@@ -2601,7 +2619,33 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
       require(path.join(cwd, 'scripts', 'check-release-sync.cjs'));
       require(path.join(cwd, 'scripts', 'check-update-restart.cjs'));
       require(path.join(cwd, 'scripts', 'check-update-flow-messages.cjs'));
+      require(path.join(cwd, 'scripts', 'check-delall.cjs'));
       require(path.join(cwd, 'scripts', 'check-update-low-memory.cjs'));
+
+      // npm solo se ejecuta si cambiaron los manifiestos. El node_modules anterior
+      // se renombra para poder restaurarlo íntegramente si la instalación falla.
+      if (dependenciasCambiaron) {
+        const nodeModulesPath = path.join(cwd, 'node_modules');
+        nodeModulesBackupPath = path.join(tempRoot, 'node_modules-backup');
+        if (fs.existsSync(nodeModulesPath)) {
+          fs.renameSync(nodeModulesPath, nodeModulesBackupPath);
+          nodeModulesBackedUp = true;
+        }
+        try {
+          console.log('[UPDATE] Cambiaron las dependencias; instalando la versión del repositorio.');
+          await ejecutarComando('npm', [
+            'install', '--omit=dev', '--no-audit', '--no-fund',
+            '--prefer-offline', '--maxsockets=1'
+          ], { cwd, timeout: 240000 });
+        } catch (errorNpm) {
+          fs.rmSync(nodeModulesPath, { recursive: true, force: true });
+          if (nodeModulesBackedUp && fs.existsSync(nodeModulesBackupPath)) {
+            fs.renameSync(nodeModulesBackupPath, nodeModulesPath);
+            nodeModulesBackedUp = false;
+          }
+          throw new Error('No se pudieron sincronizar las dependencias; se restauraron las anteriores. ' + (errorNpm?.message || errorNpm));
+        }
+      }
       fs.writeFileSync(path.join(cwd, '.esdeath-update-pending-commit'), remoto + '\n', 'utf8');
 
       // Guardar el destino del aviso final: el nuevo proceso lo enviará solo
@@ -2617,12 +2661,15 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
       }), 'utf8');
       // Confirmar la instalación y dejar tiempo para leer el resultado.
       await editarMensajeCarga('📥 *ACTUALIZACIÓN INSTALADA CORRECTAMENTE*');
-      await esperar(3000);
-
+      await esperar(5000);
       // Detener y quitar la animación antes del reinicio real.
       // La confirmación de funcionamiento llegará en un mensaje nuevo al reconectar.
       await detenerAnimacionCarga();
       await editarMensajeCarga('♻️ *REINICIANDO EL BOT*');
+      if (nodeModulesBackedUp && nodeModulesBackupPath) {
+        fs.rmSync(nodeModulesBackupPath, { recursive: true, force: true });
+        nodeModulesBackedUp = false;
+      }
 
       // El destino de la confirmación final queda guardado antes de reiniciar.
       // El proceso nuevo la enviará en este mismo grupo tras reconectar WhatsApp.
@@ -2630,6 +2677,16 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
     } catch (e) {
       await esperarMinimoAnimacion();
       console.error('[UPDATE] Error:', e?.stack || e);
+      if (nodeModulesBackedUp && nodeModulesBackupPath && fs.existsSync(nodeModulesBackupPath)) {
+        try {
+          fs.rmSync(path.join(cwd, 'node_modules'), { recursive: true, force: true });
+          fs.renameSync(nodeModulesBackupPath, path.join(cwd, 'node_modules'));
+          nodeModulesBackedUp = false;
+          console.log('[UPDATE] Dependencias anteriores restauradas.');
+        } catch (errorDependencias) {
+          console.error('[UPDATE] No se pudieron restaurar las dependencias anteriores:', errorDependencias?.stack || errorDependencias);
+        }
+      }
       if (backupCreated && cambiosAplicados) {
         recuperacionIntentada = true;
         try {
