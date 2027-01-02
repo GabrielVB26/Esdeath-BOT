@@ -2701,6 +2701,7 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
       // El proceso nuevo la enviará en este mismo grupo tras reconectar WhatsApp.
       reinicioProgramado = true;
     } catch (e) {
+      globalThis.__ESDEATH_IGNORE_INDEX_RELOAD_UNTIL = Date.now() + 60000;
       await esperarMinimoAnimacion();
       console.error('[UPDATE] Error:', e?.stack || e);
       if (nodeModulesBackedUp && nodeModulesBackupPath && fs.existsSync(nodeModulesBackupPath)) {
@@ -4579,7 +4580,7 @@ cargarBaileys()
 
 fs.watchFile('./index.js', (curr, prev) => {
     if (curr.mtime.getTime() !== prev.mtime.getTime()) {
-        if (globalThis.__ESDEATH_UPDATE_IN_PROGRESS) return;
+        if (globalThis.__ESDEATH_UPDATE_IN_PROGRESS || Date.now() < (globalThis.__ESDEATH_IGNORE_INDEX_RELOAD_UNTIL || 0)) return;
         console.log(color('  [❗] ¡Atención Esdeath! El archivo Index fue modificado. Reiniciando...',"blue"));
         process.exit()
     }

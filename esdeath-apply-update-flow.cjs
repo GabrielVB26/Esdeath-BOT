@@ -42,9 +42,30 @@ if (oldNoUpdate.test(source)) {
 }
 if (!source.includes("await editarMensajeCarga('❄️ *Actualización disponible.*")) {
   const anchor = /if \(local && local === remoto(?:\s*&&\s*[^)]*)?\) \{[\s\S]*?return;\s*\}/;
-  if (!anchor.test(source)) throw new Error('No encontré la comprobación de versión para insertar el estado de actualización disponible.');
-  source = source.replace(anchor, match => `${match}\n\n      await editarMensajeCarga('❄️ *Actualización disponible.*\\n\\nPreparando la nueva versión...');`);
+  if (anchor.test(source)) {
+    source = source.replace(anchor, match => `${match}\n\n      await editarMensajeCarga('❄️ *Actualización disponible.*\\n\\nPreparando la nueva versión...');`);
+  } else {
+    // Este estado es solo informativo; nunca debe cancelar la instalación.
+    console.log('[UPDATE] Se omitió el estado opcional de actualización disponible; se continúa con la instalación.');
+  }
 }
+
+// Una restauración de index.js cambia su fecha de modificación. El monitor
+// debe ignorar ese cambio controlado incluso después de liberar mantenimiento.
+const watcherOriginal = `fs.watchFile('./index.js', (curr, prev) => {
+    if (curr.mtime.getTime() !== prev.mtime.getTime()) {
+        if (globalThis.__ESDEATH_UPDATE_IN_PROGRESS) return;`;
+const watcherProtegido = watcherOriginal.replace(
+  'if (globalThis.__ESDEATH_UPDATE_IN_PROGRESS) return;',
+  'if (globalThis.__ESDEATH_UPDATE_IN_PROGRESS || Date.now() < (globalThis.__ESDEATH_IGNORE_INDEX_RELOAD_UNTIL || 0)) return;'
+);
+if (source.includes(watcherOriginal)) source = source.replace(watcherOriginal, watcherProtegido);
+
+// Si una actualización falla, dar tiempo al monitor para recibir el cambio
+// de fecha de index.js sin terminar el proceso que acaba de restaurarse.
+const catchOriginal = "    } catch (e) {\n      await esperarMinimoAnimacion();";
+const catchProtegido = "    } catch (e) {\n      globalThis.__ESDEATH_IGNORE_INDEX_RELOAD_UNTIL = Date.now() + 60000;\n      await esperarMinimoAnimacion();";
+if (source.includes(catchOriginal)) source = source.replace(catchOriginal, catchProtegido);
 if (!source.includes("await editarMensajeCarga('❄️ *Aplicando actualización...*")) {
   const anchor = /      \/\/ Copia de seguridad del código y datos locales antes de reemplazar archivos\./;
   if (!anchor.test(source)) throw new Error('No encontré el punto de aplicación para informar su comienzo.');
