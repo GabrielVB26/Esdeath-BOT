@@ -7,6 +7,7 @@ const root = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 const source = read('index.js');
 const adapter = read('esdeath-apply-restart-adapter.cjs');
+const updateFlowAdapter = read('esdeath-apply-update-flow.cjs');
 
 const start = source.indexOf('async function actualizarDesdeGitHub()');
 const end = source.indexOf('// Los comandos también pueden escribirse', start);
@@ -27,6 +28,12 @@ for (const stage of stages) {
   assert.ok(match && match.index > previous, 'Etapa de actualización ausente o fuera de orden: ' + stage);
   previous = match.index;
 }
+
+const updateConditionAnchor = /if \\(local && local === remoto(?:\\s*&&\\s*[^)]*)?\\) \\{[\\s\\S]*?return;\\s*\\}/;
+assert.match(source, updateConditionAnchor,
+  'La comprobación de versión debe admitir condiciones adicionales de sincronización.');
+assert.ok(updateFlowAdapter.includes(String.raw`remoto(?:\s*&&\s*[^)]*)?`),
+  'El adaptador debe reconocer la condición ampliada de versión.');
 
 assert.ok(updater.includes('const tiempoMinimoEstado = 5000'));
 assert.ok(updater.includes('Date.now() - ultimoCambioEstado'));
