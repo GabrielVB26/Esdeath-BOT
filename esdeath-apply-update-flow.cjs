@@ -59,7 +59,7 @@ if (source.includes(watcherOriginal)) source = source.replace(watcherOriginal, w
 // Si una actualización falla, dar tiempo al monitor para recibir el cambio
 // de fecha de index.js sin terminar el proceso que acaba de restaurarse.
 const catchOriginal = "    } catch (e) {\n      await esperarMinimoAnimacion();";
-const catchProtegido = "    } catch (e) {\n      globalThis.__ESDEATH_IGNORE_INDEX_RELOAD_UNTIL = Date.now() + 15000;\n      await esperarMinimoAnimacion();";
+const catchProtegido = "    } catch (e) {\n      globalThis.__ESDEATH_IGNORE_INDEX_RELOAD_UNTIL = Date.now() + 60000;\n      await esperarMinimoAnimacion();";
 if (source.includes(catchOriginal)) source = source.replace(catchOriginal, catchProtegido);
 if (!source.includes("await editarMensajeCarga('❄️ *Aplicando actualización...*")) {
   const anchor = /      \/\/ Copia de seguridad del código y datos locales antes de reemplazar archivos\./;
