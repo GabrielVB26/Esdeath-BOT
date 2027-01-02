@@ -9,6 +9,7 @@ const Menu = () => `❄️ *ESDEATH-BOT*
 │ *antilink2* - bloquea links
 │ *antispam* - evita spam
 │ *antifalsos* - filtra números
+│ *autoaceptar* - acepta números permitidos
 │ *welcome* - bienvenida
 │ *editwelcome* - edita normas
 │ *modoadmin* - solo admins
@@ -74,6 +75,7 @@ const Menu = () => `❄️ *ESDEATH-BOT*
 ╰────────────
 
 ╭─〔 💬 *COMUNIDAD* 〕
+│ *top* - crea un top aleatorio
 │ *opinar* - envía sugerencias
 │ *reportar* - reportar errores
 ╰────────────
