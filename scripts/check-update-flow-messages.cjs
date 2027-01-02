@@ -11,6 +11,7 @@ const updaterStart = source.indexOf('async function actualizarDesdeGitHub()');
 const updaterEnd = source.indexOf('// Los comandos también pueden escribirse', updaterStart);
 assert.ok(updaterStart >= 0 && updaterEnd > updaterStart, 'Debe existir el bloque completo de actualización.');
 const updater = source.slice(updaterStart, updaterEnd);
+const updateBlock = updater;
 
 // Validar la estructura del flujo, no frases, emojis ni textos estéticos concretos.
 const stages = [
@@ -41,8 +42,8 @@ assert.doesNotMatch(updater, /Bot-Hosting aceptó la solicitud\. Estoy esperando
   'No debe enviarse un mensaje adicional para el estado pendiente.');
 assert.ok(adapter.includes("require('./esdeath-apply-update-flow.cjs')"),
   'Los cambios locales deben reaplicarse después de descargar el código remoto.');
-assert.ok(source.includes("'esdeath-apply-update-flow.cjs'"),
-  'El adaptador de flujo debe conservarse durante .update.');
+assert.ok(updateBlock.includes('require(adaptadorReinicioPath)'),
+  'El adaptador actualizado debe reaplicarse después de copiar los archivos del repositorio.');
 assert.ok(!updateBlock.includes("'esdeath-restart-manager.cjs'") &&
   !updateBlock.includes("'esdeath-apply-restart-adapter.cjs'") &&
   !updateBlock.includes("'esdeath-apply-update-flow.cjs'"),
@@ -53,7 +54,6 @@ console.log('OK: .update mantiene un solo mensaje editable, avisa antes del rein
 
 const updateStart = source.indexOf('async function actualizarDesdeGitHub()');
 const updateEnd = source.indexOf('// Los comandos también pueden escribirse', updateStart);
-const updateBlock = source.slice(updateStart, updateEnd);
 assert.ok(updateBlock.includes('const tiempoMinimoEstado = 5000'));
 assert.ok(updateBlock.includes('Date.now() - ultimoCambioEstado'));
 assert.ok(updateBlock.includes('await esperar(restanteEstado)'));
