@@ -8,6 +8,11 @@ const root = path.resolve(__dirname, '..');
 const ignoredDirectories = new Set(['.git', 'node_modules', 'session']);
 const sourceExtensions = new Set(['.js', '.cjs', '.mjs']);
 const files = [];
+const installer = fs.readFileSync(path.join(root, 'install.sh'), 'utf8');
+
+if (!installer.includes('"settings/Grupo"') || installer.includes('"settings/Grupo/Json"')) {
+  throw new Error('El instalador debe conservar la carpeta completa settings/Grupo, no solo Json.');
+}
 
 function collect(directory) {
   for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
