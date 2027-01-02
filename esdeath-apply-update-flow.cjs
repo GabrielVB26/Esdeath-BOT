@@ -131,10 +131,11 @@ const newStatusHelper = `    const tiempoMinimoEstado = 3000;
 if (source.includes(oldStatusHelper)) source = source.replace(oldStatusHelper, newStatusHelper);
 else if (!source.includes('const tiempoMinimoEstado = 3000;')) throw new Error('No encontré el helper de estados para aplicar la pausa de 3 segundos.');
 
-if (!source.includes('ultimoCambioEstado = Date.now();')) {
-  const initialMessage = "mensajeCarga = await sock.sendMessage(from, { text: textoCarga() }, { quoted: info });";
+const initialMessage = "mensajeCarga = await sock.sendMessage(from, { text: textoCarga() }, { quoted: info });";
+const initialMessageWithTimer = initialMessage + "\n      ultimoCambioEstado = Date.now();";
+if (!source.includes(initialMessageWithTimer)) {
   if (!source.includes(initialMessage)) throw new Error('No encontré el envío inicial del mensaje de actualización.');
-  source = source.replace(initialMessage, initialMessage + "\\n      ultimoCambioEstado = Date.now();");
+  source = source.replace(initialMessage, initialMessageWithTimer);
 }
 source = source.replace("animacionTimer = setInterval(() => { frameCarga++; void editarCarga(); }, 850);",
   "animacionTimer = setInterval(() => { frameCarga++; void editarCarga(); }, 3000);");
