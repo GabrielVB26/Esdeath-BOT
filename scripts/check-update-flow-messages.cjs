@@ -70,6 +70,13 @@ assert.ok(adapter.includes('if (!resultadoReinicio.ok)'));
 assert.ok(adapter.includes("[REINICIO] No se pudo completar la solicitud:"));
 assert.ok(adapter.includes("require('./esdeath-apply-update-flow.cjs')"));
 
+assert.ok(adapter.includes("fs.unwatchFile('./index.js')"),
+  'El adaptador debe reemplazar el watcher antiguo del proceso que ya está en ejecución.');
+assert.ok(adapter.includes('globalThis.__ESDEATH_IGNORE_INDEX_RELOAD_UNTIL = Date.now() + 60000'),
+  'El watcher en memoria debe recibir protección antes de modificar index.js.');
+assert.ok(adapter.includes('Date.now() < (globalThis.__ESDEATH_IGNORE_INDEX_RELOAD_UNTIL || 0)'),
+  'El watcher en memoria debe ignorar el cambio provocado por un rollback.');
+
 const preserveStart = updater.indexOf('const preservar = new Set([');
 const preserveEnd = updater.indexOf(']);', preserveStart);
 assert.ok(preserveStart >= 0 && preserveEnd > preserveStart);
