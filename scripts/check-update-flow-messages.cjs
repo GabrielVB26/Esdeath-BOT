@@ -35,8 +35,8 @@ assert.match(source, /else if \(aviso\?\.chat && aviso\?\.text && aviso\?\.sendN
   'La confirmación de .actualizar debe enviarse como mensaje independiente tras connection=open.');
 assert.match(source, /else if \(aviso\?\.chat && aviso\?\.text && aviso\?\.messageKey\)[\s\S]*?edit: aviso\.messageKey/,
   'El reinicio manual debe conservar su comportamiento de edición.');
-assert.match(updater, /if \(!resultadoReinicio\.ok\)[\s\S]*?sock\.sendMessage\(from, \{ text: textoError \}\)/,
-  'El aviso adicional solo debe enviarse cuando falla el reinicio.');
+assert.match(adapter, /if \(!resultadoReinicio\.ok\)[\s\S]*?console\.error\('\[REINICIO\] No se pudo completar la solicitud:'/,
+  'El adaptador debe registrar los errores reales de solicitud de reinicio sin exigir una estructura antigua en el bloque de actualización.');
 assert.doesNotMatch(updater, /Bot-Hosting aceptó la solicitud\. Estoy esperando/,
   'No debe enviarse un mensaje adicional para el estado pendiente.');
 assert.ok(adapter.includes("require('./esdeath-apply-update-flow.cjs')"),
