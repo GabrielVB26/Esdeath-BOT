@@ -2480,7 +2480,7 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
       mensajeCarga = await sock.sendMessage(from, { text: textoCarga() }, { quoted: info });
       ultimoCambioEstado = Date.now();
       inicioBusqueda = Date.now();
-      animacionTimer = setInterval(() => { frameCarga++; void editarCarga(); }, 3000);
+      animacionTimer = setInterval(() => { frameCarga++; void editarCarga(); }, 5000);
 
       // Modo de mantenimiento prioritario: detener el trabajo activo, conservar
       // su descriptor junto con los pendientes y reservar el proceso para actualizar.
@@ -2562,7 +2562,7 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
       }
       let local = '';
       try { local = fs.readFileSync(path.join(cwd, '.esdeath-update-commit'), 'utf8').trim(); } catch {}
-      if (local && local === remoto) {
+      if (local && local === remoto && !dependenciasCambiaron) {
         await esperarMinimoAnimacion();
         await editarMensajeCarga('☑️ *TODO ESTÁ ACTUALIZADO*\n\nYa tienes la versión más reciente del bot.');
         await esperar(5000);
