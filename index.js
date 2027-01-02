@@ -1005,7 +1005,12 @@ async function startProo() {
       try {
         const gruposParticipantes = await sock.groupFetchAllParticipating();
         for (const jid of Object.keys(gruposParticipantes || {})) {
-          if (jid.endsWith('@g.us')) asegurarAntiFalsosProgramado(jid);
+          if (!jid.endsWith('@g.us')) continue;
+          asegurarAntiFalsosProgramado(jid);
+          if (autoAceptarActivo(jid)) {
+            asegurarAutoAceptarProgramado(jid);
+            void revisarSolicitudesAutoAceptar(jid);
+          }
         }
       } catch (error) {
         console.log('[ANTIFALSOS] No se pudieron cargar todos los grupos al conectar:', error?.message || error);
@@ -3487,7 +3492,7 @@ break;
 
 case 'reiniciar': {
   if (!isOwner) return enviar(respuesta.miowner);
-  // Guardar la clave del mensaje para editarlo cuando WhatsApp confirme la reconexión.
+  // Guardar el destino para enviar una confirmación nueva al recuperar la conexión.
   const mensajeReinicio = await sock.sendMessage(from, { text: '❄️ *Por órdenes del creador, voy a reiniciar mi presencia...*' }, { quoted: info });
   console.log('[REINICIO] Solicitud del creador.');
 
@@ -3495,7 +3500,6 @@ case 'reiniciar': {
   fs.writeFileSync(avisoReinicioPath, JSON.stringify({
     chat: from,
     messageKey: mensajeReinicio.key,
-    sendNewMessage: true,
     sendNewMessage: true,
     createdAt: new Date().toISOString(),
     expiresAt: Date.now() + 24 * 60 * 60 * 1000,
@@ -4357,8 +4361,8 @@ case 'antifalsos': case 'antifake': {
     asegurarAntiFalsosProgramado(from);
     void ejecutarRondaAntiFalsos(from);
     return enviar(yaActivo
-      ? '🛡️ *ANTIFALSOS ACTIVO*\n\nLos nuevos integrantes se revisan al instante y se realiza una ronda automática cada hora.'
-      : '🛡️ *ANTIFALSOS ACTIVADO*\n\nLos nuevos integrantes se revisan al instante y la primera ronda general se realizará dentro de una hora.');
+      ? '🛡️ *ANTIFALSOS ACTIVO*\n\nLos nuevos integrantes se revisan al instante y se realiza una ronda general inmediata y cada hora.'
+      : '🛡️ *ANTIFALSOS ACTIVADO*\n\nLos nuevos integrantes se revisan al instante y se realiza una ronda general ahora y cada hora.');
   }
   if (valor === 'off') {
     antiData.groups[from] = false;
