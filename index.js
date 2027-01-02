@@ -3720,8 +3720,9 @@ case 'fantasmas': case 'ghosts': {
   const lista = fantasmas.slice(0, 20)
     .map((p, i) => {
       const miembro = obtenerMiembroPorIdentidad(groupMembers, p.id);
+      const aliasTelefono = [...(equivalenciasLidPn.get(normalizarJid(p.id)) || [])];
       const numero = obtenerNumeroRealAntifalsos([
-        miembro?.phoneNumber, miembro?.id, miembro?.lid, p.id
+        miembro?.phoneNumber, miembro?.id, miembro?.lid, p.id, ...aliasTelefono
       ]) || String(p.id).split('@')[0].split(':')[0];
       return `│ ${formatoNumeroVE(i + 1, 0)}. @${numero} · ${formatoNumeroVE(p.mensajes, 0)}`;
     })
