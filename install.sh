@@ -83,8 +83,8 @@ if [[ "$SOURCE_DIR" != "$TARGET_DIR" ]]; then
   find "$TARGET_DIR" -mindepth 1 -maxdepth 1 ! -name node_modules ! -name .git -exec rm -rf -- {} +
   tar -C "$SOURCE_DIR" --exclude='./.git' --exclude='./node_modules' -cf - . | tar -C "$TARGET_DIR" -xf -
 
-  # Conservar únicamente datos locales; README y código auxiliar se actualizan desde el repositorio.
-  for item in "settings/Grupo/Json" "settings/cache" "settings/settings.json" "settings/estadoBot.json" "session" ".env" ".esdeath-update-commit"; do
+  # Conservar todos los datos locales, incluida la carpeta completa de grupos.
+  for item in "settings/Grupo" "settings/cache" "settings/settings.json" "settings/estadoBot.json" "session" ".env" ".esdeath-update-commit"; do
     if [[ -e "$BACKUP_PROJECT/$item" ]]; then
       rm -rf "$TARGET_DIR/$item"
       mkdir -p "$TARGET_DIR/$(dirname "$item")"
