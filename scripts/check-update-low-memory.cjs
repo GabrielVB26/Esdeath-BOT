@@ -7,8 +7,12 @@ const start = index.indexOf('async function actualizarDesdeGitHub()');
 const end = index.indexOf('// Los comandos también pueden escribirse', start);
 if (start < 0 || end < 0) throw new Error('No se encontró el actualizador.');
 const updater = index.slice(start, end);
-const ejecucionDePaquete = /(?:ejecutarComando|spawn|execFile|execFileSync)\s*\(\s*(['"`])\s*(?:npm|npx)\s*\1/i;
-if (ejecucionDePaquete.test(updater)) throw new Error('.update no debe ejecutar npm ni npx.');
+const llamadaNpm = /await ejecutarComando\\('npm'/.test(updater);
+if (llamadaNpm && (!updater.includes('if (dependenciasCambiaron)') ||
+    !updater.includes('nodeModulesBackupPath') ||
+    !updater.includes("'--maxsockets=1'"))) {
+  throw new Error('Las dependencias solo pueden sincronizarse si cambian los manifiestos y con respaldo recuperable.');
+}
 if (!updater.includes("nombre === 'node_modules'") || !updater.includes("rel === 'node_modules'")) throw new Error('Debe conservar node_modules al reemplazar los archivos del repositorio.');
 if (updater.includes('nodeModulesStagingPath') || updater.includes('nodeModulesAnteriorPath')) throw new Error('No debe intercambiar carpetas de dependencias.');
 if (!updater.includes("['clone', '--depth', '1'")) throw new Error('Debe usar clon superficial.');
@@ -21,4 +25,4 @@ if (!updater.includes('copiarCheckout()') || !updater.includes('limpiarCodigoAct
 if (!updater.includes('validarSintaxis(checkoutDir)')) throw new Error('Debe validar el checkout descargado antes de considerarlo instalado.');
 if (!updater.includes('copiarRespaldoActualizable(cwd, backupDir)')) throw new Error('El respaldo no debe duplicar node_modules ni los datos locales preservados.');
 if (!updater.includes("'.esdeath-update-pending-commit'")) throw new Error('Debe conservar la versión pendiente hasta reconectar WhatsApp.');
-console.log('OK: .update incorpora el repositorio, conserva node_modules y no ejecuta npm.');
+console.log('OK: .update conserva node_modules y solo sincroniza dependencias si cambian los manifiestos, con recuperación.');
