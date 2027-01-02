@@ -95,5 +95,53 @@ if (fs.existsSync(menuFile)) {
   fs.writeFileSync(menuFile, menu, 'utf8');
 }
 
+
+// Mantener íntegra toda la configuración local de los grupos al actualizar.
+// La limpieza anterior conservaba solo Json y podía borrar otras carpetas
+// pertenecientes a settings/Grupo.
+const oldGroupCleanup = `            if (elemento === 'Grupo') {
+              const grupoDir = path.join(settingsDir, 'Grupo');
+              for (const sub of fs.readdirSync(grupoDir)) {
+                if (sub === 'Json') continue;
+                fs.rmSync(path.join(grupoDir, sub), { recursive: true, force: true });
+              }
+              continue;
+            }`;
+const newGroupCleanup = `            // Toda la carpeta de grupos contiene datos locales; no borrar
+            // subcarpetas ni archivos, aunque no estén dentro de Json.
+            if (elemento === 'Grupo') continue;`;
+if (source.includes(oldGroupCleanup)) source = source.replace(oldGroupCleanup, newGroupCleanup);
+else if (!source.includes("if (elemento === 'Grupo') continue;")) throw new Error('No encontré el bloque de limpieza de settings/Grupo para preservarlo.');
+
+const oldStatusHelper = `    const editarMensajeCarga = async (texto) => {
+      await detenerAnimacionCarga();
+      if (!mensajeCarga?.key) throw new Error('No se pudo conservar el mensaje de estado de la actualización.');
+      await sock.sendMessage(from, { text: texto, edit: mensajeCarga.key });
+    };`;
+const newStatusHelper = `    const tiempoMinimoEstado = 3000;
+    let ultimoCambioEstado = 0;
+    const editarMensajeCarga = async (texto) => {
+      await detenerAnimacionCarga();
+      if (!mensajeCarga?.key) throw new Error('No se pudo conservar el mensaje de estado de la actualización.');
+      const restanteEstado = tiempoMinimoEstado - (Date.now() - ultimoCambioEstado);
+      if (ultimoCambioEstado && restanteEstado > 0) await esperar(restanteEstado);
+      await sock.sendMessage(from, { text: texto, edit: mensajeCarga.key });
+      ultimoCambioEstado = Date.now();
+    };`;
+if (source.includes(oldStatusHelper)) source = source.replace(oldStatusHelper, newStatusHelper);
+else if (!source.includes('const tiempoMinimoEstado = 3000;')) throw new Error('No encontré el helper de estados para aplicar la pausa de 3 segundos.');
+
+if (!source.includes('ultimoCambioEstado = Date.now();')) {
+  const initialMessage = "mensajeCarga = await sock.sendMessage(from, { text: textoCarga() }, { quoted: info });";
+  if (!source.includes(initialMessage)) throw new Error('No encontré el envío inicial del mensaje de actualización.');
+  source = source.replace(initialMessage, initialMessage + "\\n      ultimoCambioEstado = Date.now();");
+}
+source = source.replace("animacionTimer = setInterval(() => { frameCarga++; void editarCarga(); }, 850);",
+  "animacionTimer = setInterval(() => { frameCarga++; void editarCarga(); }, 3000);");
+const oldError = `if (mensajeCarga?.key) { try { await sock.sendMessage(from, { text: errorText, edit: mensajeCarga.key }); } catch (errorEdicion) { console.error('[UPDATE] No se pudo editar el mensaje de estado:', errorEdicion?.message || errorEdicion); } } else await enviar(errorText);`;
+const newError = `if (mensajeCarga?.key) { try { const restanteEstado = tiempoMinimoEstado - (Date.now() - ultimoCambioEstado); if (ultimoCambioEstado && restanteEstado > 0) await esperar(restanteEstado); await sock.sendMessage(from, { text: errorText, edit: mensajeCarga.key }); ultimoCambioEstado = Date.now(); } catch (errorEdicion) { console.error('[UPDATE] No se pudo editar el mensaje de estado:', errorEdicion?.message || errorEdicion); } } else await enviar(errorText);`;
+if (source.includes(oldError)) source = source.replace(oldError, newError);
+else if (!source.includes('const restanteEstado = tiempoMinimoEstado - (Date.now() - ultimoCambioEstado);')) throw new Error('No encontré el manejo de errores del actualizador.');
+
 fs.writeFileSync(file, source, 'utf8');
 console.log('[UPDATE] Flujo de estados y tasas sin dólar paralelo reaplicados.');
