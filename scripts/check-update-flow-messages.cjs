@@ -35,6 +35,17 @@ assert.match(source, updateConditionAnchor,
 assert.ok(updateFlowAdapter.includes(String.raw`remoto(?:\s*&&\s*[^)]*)?`),
   'El adaptador debe reconocer la condición ampliada de versión.');
 
+assert.ok(updateFlowAdapter.includes('Se omitió el estado opcional de actualización disponible'),
+  'La ausencia de un estado informativo no debe cancelar la instalación.');
+assert.ok(updateFlowAdapter.includes('ESDEATH_IGNORE_INDEX_RELOAD_UNTIL'),
+  'El adaptador debe proteger el monitor durante una restauración.');
+assert.ok(updater.includes('globalThis.__ESDEATH_IGNORE_INDEX_RELOAD_UNTIL = Date.now() + 15000'),
+  'Un fallo de actualización debe proteger el proceso mientras se restaura index.js.');
+assert.ok(source.includes('Date.now() < (globalThis.__ESDEATH_IGNORE_INDEX_RELOAD_UNTIL || 0)'),
+  'El monitor no debe apagar el bot por el cambio controlado de una restauración.');
+assert.ok(!updateFlowAdapter.includes('No encontré la comprobación de versión para insertar el estado de actualización disponible.'),
+  'La inserción opcional del estado no debe lanzar un error fatal.');
+
 assert.ok(updater.includes('const tiempoMinimoEstado = 5000'));
 assert.ok(updater.includes('Date.now() - ultimoCambioEstado'));
 assert.ok(updater.includes('await esperar(restanteEstado)'));
