@@ -2352,10 +2352,15 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
       if (animacionTimer) { clearInterval(animacionTimer); animacionTimer = null; }
       while (editandoCarga) await new Promise(resolve => setTimeout(resolve, 40));
     };
+    const tiempoMinimoEstado = 3000;
+    let ultimoCambioEstado = 0;
     const editarMensajeCarga = async (texto) => {
       await detenerAnimacionCarga();
       if (!mensajeCarga?.key) throw new Error('No se pudo conservar el mensaje de estado de la actualización.');
+      const restanteEstado = tiempoMinimoEstado - (Date.now() - ultimoCambioEstado);
+      if (ultimoCambioEstado && restanteEstado > 0) await esperar(restanteEstado);
       await sock.sendMessage(from, { text: texto, edit: mensajeCarga.key });
+      ultimoCambioEstado = Date.now();
     };
 
     const esRutaPreservada = (rel) => [...preservar].some(item => rel === item || rel.startsWith(item + path.sep));
@@ -2395,14 +2400,9 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
           for (const elemento of fs.readdirSync(settingsDir)) {
             const ruta = path.join(settingsDir, elemento);
             if (elemento === 'settings.json' || elemento === 'estadoBot.json' || elemento === 'cache') continue;
-            if (elemento === 'Grupo') {
-              const grupoDir = path.join(settingsDir, 'Grupo');
-              for (const sub of fs.readdirSync(grupoDir)) {
-                if (sub === 'Json') continue;
-                fs.rmSync(path.join(grupoDir, sub), { recursive: true, force: true });
-              }
-              continue;
-            }
+            // Toda la carpeta de grupos contiene datos locales; no borrar
+            // subcarpetas ni archivos, aunque no estén dentro de Json.
+            if (elemento === 'Grupo') continue;
             fs.rmSync(ruta, { recursive: true, force: true });
           }
           continue;
@@ -2467,8 +2467,9 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
 
       globalThis.__ESDEATH_UPDATE_IN_PROGRESS = true;
       mensajeCarga = await sock.sendMessage(from, { text: textoCarga() }, { quoted: info });
+      ultimoCambioEstado = Date.now();
       inicioBusqueda = Date.now();
-      animacionTimer = setInterval(() => { frameCarga++; void editarCarga(); }, 850);
+      animacionTimer = setInterval(() => { frameCarga++; void editarCarga(); }, 3000);
 
       // Modo de mantenimiento prioritario: detener el trabajo activo, conservar
       // su descriptor junto con los pendientes y reservar el proceso para actualizar.
@@ -2654,7 +2655,7 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
       } else {
         errorText += '\n\nℹ️ No se modificaron los archivos del bot.';
       }
-      if (mensajeCarga?.key) { try { await sock.sendMessage(from, { text: errorText, edit: mensajeCarga.key }); } catch (errorEdicion) { console.error('[UPDATE] No se pudo editar el mensaje de estado:', errorEdicion?.message || errorEdicion); } } else await enviar(errorText);
+      if (mensajeCarga?.key) { try { const restanteEstado = tiempoMinimoEstado - (Date.now() - ultimoCambioEstado); if (ultimoCambioEstado && restanteEstado > 0) await esperar(restanteEstado); await sock.sendMessage(from, { text: errorText, edit: mensajeCarga.key }); ultimoCambioEstado = Date.now(); } catch (errorEdicion) { console.error('[UPDATE] No se pudo editar el mensaje de estado:', errorEdicion?.message || errorEdicion); } } else await enviar(errorText);
     } finally {
       if (animacionTimer) clearInterval(animacionTimer);
       try { if (lockFd !== null) fs.closeSync(lockFd); } catch {}
