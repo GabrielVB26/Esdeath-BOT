@@ -58,6 +58,6 @@ assert.equal((restart.match(/sendNewMessage: true/g) || []).length, 1);
 const updater = section("async function actualizarDesdeGitHub()", "case 'update': case 'actualizar':");
 assert.match(updater, /'settings\/Grupo'/);
 assert.match(updater, /'session'/);
-assert.doesNotMatch(updater, /sendNewMessage: true/);
+assert.match(updater, /sendNewMessage: true/);
 
 console.log('OK: mejoras pendientes verificadas estáticamente.');
