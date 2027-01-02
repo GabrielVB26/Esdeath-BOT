@@ -52,7 +52,9 @@ if (!source.includes("await editarMensajeCarga('❄️ *Actualización disponibl
 
 // Una restauración de index.js cambia su fecha de modificación. El monitor
 // debe ignorar ese cambio controlado incluso después de liberar mantenimiento.
-const watcherOriginal = "fs.watchFile('./index.js', (curr, prev) => {\\n    if (curr.mtime.getTime() !== prev.mtime.getTime()) {\\n        if (globalThis.__ESDEATH_UPDATE_IN_PROGRESS) return;";
+const watcherOriginal = `fs.watchFile('./index.js', (curr, prev) => {
+    if (curr.mtime.getTime() !== prev.mtime.getTime()) {
+        if (globalThis.__ESDEATH_UPDATE_IN_PROGRESS) return;`;
 const watcherProtegido = watcherOriginal.replace(
   'if (globalThis.__ESDEATH_UPDATE_IN_PROGRESS) return;',
   'if (globalThis.__ESDEATH_UPDATE_IN_PROGRESS || Date.now() < (globalThis.__ESDEATH_IGNORE_INDEX_RELOAD_UNTIL || 0)) return;'
