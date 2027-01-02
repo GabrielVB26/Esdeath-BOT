@@ -64,6 +64,11 @@ assert.ok(updateBlock.includes('const tiempoMinimoEstado = 5000'));
 assert.ok(updateBlock.includes('Date.now() - ultimoCambioEstado'));
 assert.ok(updateBlock.includes('await esperar(restanteEstado)'));
 assert.ok(updateBlock.includes('}, 5000);'));
+assert.ok(updateBlock.includes('local && local === remoto && !dependenciasCambiaron && !helpersCambiaron'),
+  'Un commit ya marcado no debe impedir sincronizar helpers o dependencias que quedaron pendientes.');
+assert.ok(updateBlock.includes("'.esdeath-dependencies-hash'"),
+  'El estado de dependencias instaladas debe sobrevivir a futuras actualizaciones.');
+
 assert.ok(updateBlock.includes('ultimoCambioEstado = Date.now();'));
 assert.ok(updateBlock.includes("if (elemento === 'Grupo') continue"));
 assert.ok(!updateBlock.includes('for (const sub of fs.readdirSync(grupoDir))'));
