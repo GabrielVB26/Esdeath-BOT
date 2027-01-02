@@ -2733,9 +2733,9 @@ break;
 
 // Simulación recreativa: no consulta ni revela datos reales del objetivo.
 case 'doxear': {
-  if (!isGroup) return enviar('❄️ Este comando solo funciona en grupos.');
+  if (!isGroup) return enviar('Este comando solo funciona en grupos.');
   const objetivo = obtenerObjetivo(info, null, groupMembers);
-  if (!esObjetivoValido(objetivo)) return enviar('❄️ Menciona a un usuario o responde a su mensaje.');
+  if (!esObjetivoValido(objetivo)) return enviar('Menciona a un usuario o responde a su mensaje.');
 
   const framesDoxeo = [
     '░░░░░░░░░░░░░░░░░░',
@@ -2745,7 +2745,7 @@ case 'doxear': {
     '████████████████████',
     '░░░░░░░░░░░░░░░░░░'
   ];
-  const tituloDoxeo = '❄️ *INICIANDO DOXEO*';
+  const tituloDoxeo = '*INICIANDO DOXEO*';
   let frameDoxeo = 0;
   let editandoDoxeo = false;
   const mensajeDoxeo = await sock.sendMessage(
@@ -2817,7 +2817,7 @@ case 'doxear': {
   const etiquetaObjetivo = objetivo.split('@')[0].split(':')[0];
 
   const reporte = [
-    '❄️ *DOXEO COMPLETADO*',
+    '*DOXEO COMPLETADO*',
     '',
     'Objetivo: @' + etiquetaObjetivo,
     'Estado: Conexión establecida',
