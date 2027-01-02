@@ -2571,7 +2571,6 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
         hashDependenciasInstaladas = fs.readFileSync(path.join(cwd, '.esdeath-dependencies-hash'), 'utf8').trim();
       } catch {}
       dependenciasCambiaron =
-        hashManifiestos(cwd) !== dependenciasHashRemoto ||
         hashDependenciasInstaladas !== dependenciasHashRemoto ||
         !fs.existsSync(path.join(cwd, 'node_modules'));
       helpersCambiaron = [
@@ -2765,7 +2764,7 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
     // que el código nuevo está listo para reiniciar. Si hubo rollback, no se marca.
     if (reinicioProgramado && dependenciasCambiaron) {
       try {
-        fs.writeFileSync(path.join(cwd, '.esdeath-dependencies-hash'), dependenciasHashRemoto + '\\n', 'utf8');
+                fs.writeFileSync(path.join(cwd, '.esdeath-dependencies-hash'), dependenciasHashRemoto + '\n', 'utf8');
       } catch (errorHash) {
         console.error('[UPDATE] No se pudo guardar el estado de dependencias:', errorHash?.message || errorHash);
       }
