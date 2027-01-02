@@ -7,7 +7,7 @@ const start = index.indexOf('async function actualizarDesdeGitHub()');
 const end = index.indexOf('// Los comandos también pueden escribirse', start);
 if (start < 0 || end < 0) throw new Error('No se encontró el actualizador.');
 const updater = index.slice(start, end);
-const llamadaNpm = /await ejecutarComando\\('npm'/.test(updater);
+const llamadaNpm = updater.includes("await ejecutarComando('npm',");
 if (llamadaNpm && (!updater.includes('if (dependenciasCambiaron)') ||
     !updater.includes('nodeModulesBackupPath') ||
     !updater.includes("'--maxsockets=1'"))) {
