@@ -24,7 +24,7 @@ const helper = `    const editarMensajeCarga = async (texto) => {
     };
 `;
 if (!source.includes('const editarMensajeCarga = async (texto)')) {
-  const anchor = /if \(local && local === remoto(?:\s*&&\s*[^)]*)?\) \{[\s\S]*?return;\s*\}/;
+  const anchor = /    const detenerAnimacionCarga = async \(\) => \{[\s\S]*?\n    \};/;
   if (!anchor.test(source)) throw new Error('No encontré la función que detiene la animación de actualización.');
   source = source.replace(anchor, match => `${match}\n${helper.trimEnd()}`);
 }
