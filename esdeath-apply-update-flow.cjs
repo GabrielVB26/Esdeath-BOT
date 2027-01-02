@@ -137,6 +137,12 @@ if (!source.includes(initialMessageWithTimer)) {
   if (!source.includes(initialMessage)) throw new Error('No encontré el envío inicial del mensaje de actualización.');
   source = source.replace(initialMessage, initialMessageWithTimer);
 }
+// Contar también las actualizaciones de la barra para que ningún cambio visual
+// sustituya al anterior antes de que transcurran tres segundos.
+source = source.replace(
+  "try { await sock.sendMessage(from, { text: textoCarga(), edit: mensajeCarga.key }); } catch {}",
+  "try { await sock.sendMessage(from, { text: textoCarga(), edit: mensajeCarga.key }); ultimoCambioEstado = Date.now(); } catch {}"
+);
 source = source.replace("animacionTimer = setInterval(() => { frameCarga++; void editarCarga(); }, 850);",
   "animacionTimer = setInterval(() => { frameCarga++; void editarCarga(); }, 3000);");
 const oldError = `if (mensajeCarga?.key) { try { await sock.sendMessage(from, { text: errorText, edit: mensajeCarga.key }); } catch (errorEdicion) { console.error('[UPDATE] No se pudo editar el mensaje de estado:', errorEdicion?.message || errorEdicion); } } else await enviar(errorText);`;
