@@ -8,6 +8,11 @@ const root = path.resolve(__dirname, '..');
 const ignoredDirectories = new Set(['.git', 'node_modules', 'session']);
 const sourceExtensions = new Set(['.js', '.cjs', '.mjs']);
 const files = [];
+const installer = fs.readFileSync(path.join(root, 'install.sh'), 'utf8');
+
+if (!installer.includes('"settings/Grupo"') || installer.includes('"settings/Grupo/Json"')) {
+  throw new Error('El instalador debe conservar la carpeta completa settings/Grupo, no solo Json.');
+}
 
 function collect(directory) {
   for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
@@ -36,9 +41,9 @@ function run(command, args, label) {
   if (result.error || result.status !== 0) {
     const details = [result.stderr, result.stdout, result.error?.message]
       .filter(Boolean)
-      .join('\n')
+      .join('\\n')
       .trim();
-    throw new Error(label + (details ? ':\n' + details : ''));
+    throw new Error(label + (details ? ':\\n' + details : ''));
   }
 }
 
@@ -50,7 +55,7 @@ if (!packageData || typeof packageData !== 'object' || Array.isArray(packageData
 
 const engineRequirement = packageData.engines?.node;
 const minimumNodeVersion = typeof engineRequirement === 'string'
-  ? engineRequirement.match(/^>=\s*(\d+)\.(\d+)\.(\d+)$/)
+  ? engineRequirement.match(/^>=\\s*(\\d+)\\.(\\d+)\\.(\\d+)$/)
   : null;
 if (!minimumNodeVersion) {
   throw new Error('El requisito engines.node debe declarar una versión mínima exacta, por ejemplo >=22.18.0.');
