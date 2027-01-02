@@ -53,6 +53,7 @@ assert.ok(updateBlock.includes('const tiempoMinimoEstado = 3000'));
 assert.ok(updateBlock.includes('Date.now() - ultimoCambioEstado'));
 assert.ok(updateBlock.includes('await esperar(restanteEstado)'));
 assert.ok(updateBlock.includes('}, 3000);'));
+assert.ok(updateBlock.includes('ultimoCambioEstado = Date.now();'));
 assert.ok(updateBlock.includes("if (elemento === 'Grupo') continue"));
 assert.ok(!updateBlock.includes('for (const sub of fs.readdirSync(grupoDir))'));
 console.log('OK: .update conserva íntegra settings/Grupo y separa los cambios de estado por al menos 3 segundos.');
