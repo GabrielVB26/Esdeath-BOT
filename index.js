@@ -2619,6 +2619,7 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
       require(path.join(cwd, 'scripts', 'check-release-sync.cjs'));
       require(path.join(cwd, 'scripts', 'check-update-restart.cjs'));
       require(path.join(cwd, 'scripts', 'check-update-flow-messages.cjs'));
+      require(path.join(cwd, 'scripts', 'check-delall.cjs'));
       require(path.join(cwd, 'scripts', 'check-update-low-memory.cjs'));
 
       // npm solo se ejecuta si cambiaron los manifiestos. El node_modules anterior
