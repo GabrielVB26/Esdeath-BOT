@@ -829,6 +829,102 @@ async function startProo() {
     antifalsosTimers.delete(grupo);
   }
 
+  // AutoAceptar es independiente de AntiFalsos y reutiliza su lista blanca.
+  const autoaceptarTimers = new Map();
+  const autoaceptarColas = new Map();
+  const autoaceptarSolicitudesEnCurso = new Set();
+  const esperarAutoAceptar = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+  function autoAceptarActivo(grupo) {
+    const cfg = cargarJsonSimple(autoaceptarPath, { groups: {} });
+    return cfg.groups?.[grupo] === true;
+  }
+
+  async function procesarSolicitudAutoAceptar(grupo, solicitud) {
+    if (!autoAceptarActivo(grupo)) return;
+    const jid = solicitud?.jid || solicitud?.participant || solicitud?.participantPn || solicitud?.phoneNumber;
+    if (!jid) {
+      console.log('[AUTOACEPTAR] Solicitud sin identificador; no se pudo procesar.');
+      return;
+    }
+    const clave = `${grupo}|${jid}`;
+    if (autoaceptarSolicitudesEnCurso.has(clave)) return;
+    autoaceptarSolicitudesEnCurso.add(clave);
+    try {
+      const metadata = await sock.groupMetadata(grupo);
+      if (!autoAceptarActivo(grupo) || !await isBotAdminForMetadata(sock, metadata)) {
+        console.log(`[AUTOACEPTAR] No se procesó ${jid}: faltan permisos de administrador.`);
+        return;
+      }
+      const identidad = solicitud?.phoneNumber || solicitud?.participantPn || solicitud?.phone_number || jid;
+      const estado = estadoAntifalsosParticipante(identidad, []);
+      const accion = estado === 'permitido' ? 'approve' : 'reject';
+      const resultado = await sock.groupRequestParticipantsUpdate(grupo, [jid], accion);
+      const correcto = !Array.isArray(resultado) || resultado.some(item => String(item?.status) === '200');
+      console.log(`[AUTOACEPTAR] ${jid}: ${accion}, resultado ${correcto ? 'correcto' : 'no confirmado'}.`);
+    } catch (error) {
+      console.log('[AUTOACEPTAR] No se pudo procesar una solicitud:', error?.message || error);
+    } finally {
+      autoaceptarSolicitudesEnCurso.delete(clave);
+    }
+  }
+
+  function encolarSolicitudesAutoAceptar(grupo, solicitudes = []) {
+    const anterior = autoaceptarColas.get(grupo) || Promise.resolve();
+    const tarea = anterior.catch(() => {}).then(async () => {
+      for (let indice = 0; indice < solicitudes.length; indice++) {
+        if (!autoAceptarActivo(grupo)) break;
+        await procesarSolicitudAutoAceptar(grupo, solicitudes[indice]);
+        if (indice < solicitudes.length - 1) await esperarAutoAceptar(3000);
+      }
+    });
+    autoaceptarColas.set(grupo, tarea);
+    void tarea.finally(() => {
+      if (autoaceptarColas.get(grupo) === tarea) autoaceptarColas.delete(grupo);
+    }).catch(() => {});
+    return tarea;
+  }
+
+  async function revisarSolicitudesAutoAceptar(grupo) {
+    if (!autoAceptarActivo(grupo)) return;
+    try {
+      const solicitudes = await sock.groupRequestParticipantsList(grupo);
+      if (Array.isArray(solicitudes) && solicitudes.length) {
+        await encolarSolicitudesAutoAceptar(grupo, solicitudes);
+      }
+    } catch (error) {
+      console.log('[AUTOACEPTAR] No se pudieron consultar solicitudes pendientes:', error?.message || error);
+    }
+  }
+
+  function asegurarAutoAceptarProgramado(grupo) {
+    if (!grupo || !autoAceptarActivo(grupo) || autoaceptarTimers.has(grupo)) return;
+    const timer = setInterval(() => {
+      if (!autoAceptarActivo(grupo)) {
+        clearInterval(timer);
+        autoaceptarTimers.delete(grupo);
+        return;
+      }
+      void revisarSolicitudesAutoAceptar(grupo);
+    }, 24 * 60 * 60 * 1000);
+    timer.unref?.();
+    autoaceptarTimers.set(grupo, timer);
+  }
+
+  function detenerAutoAceptarProgramado(grupo) {
+    const timer = autoaceptarTimers.get(grupo);
+    if (timer) clearInterval(timer);
+    autoaceptarTimers.delete(grupo);
+  }
+
+  sock.ev.on('group.join-request', event => {
+    if (!event?.id || event.action !== 'created' || !autoAceptarActivo(event.id)) return;
+    void encolarSolicitudesAutoAceptar(event.id, [{
+      jid: event.participant,
+      participantPn: event.participantPn
+    }]);
+  });
+
   // Referencia estable a las credenciales reales de la sesión para comparar
   // el ID propio del bot con los participantes administradores del grupo.
   sock.__esdeathCreds = state.creds;
@@ -4216,6 +4312,32 @@ case 'demote': case 'degradar': {
   } catch (e) {
     await enviar(`❄️ No pude quitarle el administrador a ese usuario.\n\n${e.message || 'WhatsApp rechazó la operación.'}`);
   }
+}
+break;
+
+case 'autoaceptar': case 'autoapprove': {
+  if (!isGroup) return enviar('❄️ Este comando solo funciona en grupos.');
+  if (!isGroupAdmins && !isOwner) return enviar(respuesta.admin);
+  if (!isBotGroupAdmins) return enviar(respuesta.botadmin);
+
+  const valor = String(args[0] || '').toLowerCase();
+  const config = cargarJsonSimple(autoaceptarPath, { groups: {} });
+  if (!config.groups || typeof config.groups !== 'object') config.groups = {};
+
+  if (valor === 'on') {
+    config.groups[from] = true;
+    guardarJsonSimple(autoaceptarPath, config);
+    asegurarAutoAceptarProgramado(from);
+    void revisarSolicitudesAutoAceptar(from);
+    return enviar('🛡️ *AUTOACEPTAR ACTIVADO*\n\nSe aceptarán las solicitudes de números permitidos y se rechazarán las demás. Revisión automática cada 24 horas.');
+  }
+  if (valor === 'off') {
+    config.groups[from] = false;
+    guardarJsonSimple(autoaceptarPath, config);
+    detenerAutoAceptarProgramado(from);
+    return enviar('🛡️ *AUTOACEPTAR DESACTIVADO*');
+  }
+  return enviar('❄️ Usa .autoaceptar on o .autoaceptar off.');
 }
 break;
 
