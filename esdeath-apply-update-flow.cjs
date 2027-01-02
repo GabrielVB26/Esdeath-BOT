@@ -32,7 +32,7 @@ if (!source.includes('const editarMensajeCarga = async (texto)')) {
 source = source.replace(/'usdt','paralelo','canal'/g, "'usdt','canal'");
 source = source.replace(/'usdt', 'paralelo',/g, "'usdt',");
 
-const oldNoUpdate = /if \(local && local === remoto\) \{\s*await esperarMinimoAnimacion\(\);\s*await detenerAnimacionCarga\(\);\s*await sock\.sendMessage\(from, \{ text: '[^']*YA ESTÁ ACTUALIZADO[^']*', edit: mensajeCarga\.key \}\);\s*return;\s*\}/;
+const oldNoUpdate = /if \(local && local === remoto(?:\s*&&\s*[^)]*)?\) \{\s*await esperarMinimoAnimacion\(\);\s*await detenerAnimacionCarga\(\);\s*await sock\.sendMessage\(from, \{ text: '[^']*YA ESTÁ ACTUALIZADO[^']*', edit: mensajeCarga\.key \}\);\s*return;\s*\}/;
 if (oldNoUpdate.test(source)) {
   source = source.replace(oldNoUpdate, `if (local && local === remoto) {
         await esperarMinimoAnimacion();
@@ -41,7 +41,7 @@ if (oldNoUpdate.test(source)) {
       }`);
 }
 if (!source.includes("await editarMensajeCarga('❄️ *Actualización disponible.*")) {
-  const anchor = /if \(local && local === remoto\) \{[\s\S]*?return;\s*\}/;
+  const anchor = /if \(local && local === remoto(?:\s*&&\s*[^)]*)?\) \{[\s\S]*?return;\s*\}/;
   if (!anchor.test(source)) throw new Error('No encontré la comprobación de versión para insertar el estado de actualización disponible.');
   source = source.replace(anchor, match => `${match}\n\n      await editarMensajeCarga('❄️ *Actualización disponible.*\\n\\nPreparando la nueva versión...');`);
 }
