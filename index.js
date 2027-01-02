@@ -48,6 +48,7 @@ function guardarBaneados(set){ guardarJsonSimple(banuserPath,{users:[...set].sor
 function identidadObjetivo(info, groupMembers){ const m=obtenerMencionado(info); if(m) return m; return info?.quoted?.participant || info?.quoted?.participantAlt || info?.message?.extendedTextMessage?.contextInfo?.participant || info?.message?.extendedTextMessage?.contextInfo?.participantAlt || null; }
 const mutePath = './settings/Grupo/Json/mute.json';
 const antifalsosPath = './settings/Grupo/Json/antifalsos.json';
+const autoaceptarPath = './settings/Grupo/Json/autoaceptar.json';
 const antispamPath = './settings/Grupo/Json/antispam.json';
 const antilinkAvisosPath = './settings/Grupo/Json/antilink_avisos.json';
 const antilink2Path = './settings/Grupo/Json/antilink2.json';
@@ -828,6 +829,102 @@ async function startProo() {
     antifalsosTimers.delete(grupo);
   }
 
+  // AutoAceptar es independiente de AntiFalsos y reutiliza su lista blanca.
+  const autoaceptarTimers = new Map();
+  const autoaceptarColas = new Map();
+  const autoaceptarSolicitudesEnCurso = new Set();
+  const esperarAutoAceptar = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+  function autoAceptarActivo(grupo) {
+    const cfg = cargarJsonSimple(autoaceptarPath, { groups: {} });
+    return cfg.groups?.[grupo] === true;
+  }
+
+  async function procesarSolicitudAutoAceptar(grupo, solicitud) {
+    if (!autoAceptarActivo(grupo)) return;
+    const jid = solicitud?.jid || solicitud?.participant || solicitud?.participantPn || solicitud?.phoneNumber;
+    if (!jid) {
+      console.log('[AUTOACEPTAR] Solicitud sin identificador; no se pudo procesar.');
+      return;
+    }
+    const clave = `${grupo}|${jid}`;
+    if (autoaceptarSolicitudesEnCurso.has(clave)) return;
+    autoaceptarSolicitudesEnCurso.add(clave);
+    try {
+      const metadata = await sock.groupMetadata(grupo);
+      if (!autoAceptarActivo(grupo) || !await isBotAdminForMetadata(sock, metadata)) {
+        console.log(`[AUTOACEPTAR] No se procesó ${jid}: faltan permisos de administrador.`);
+        return;
+      }
+      const identidad = solicitud?.phoneNumber || solicitud?.participantPn || solicitud?.phone_number || jid;
+      const estado = estadoAntifalsosParticipante(identidad, []);
+      const accion = estado === 'permitido' ? 'approve' : 'reject';
+      const resultado = await sock.groupRequestParticipantsUpdate(grupo, [jid], accion);
+      const correcto = !Array.isArray(resultado) || resultado.some(item => String(item?.status) === '200');
+      console.log(`[AUTOACEPTAR] ${jid}: ${accion}, resultado ${correcto ? 'correcto' : 'no confirmado'}.`);
+    } catch (error) {
+      console.log('[AUTOACEPTAR] No se pudo procesar una solicitud:', error?.message || error);
+    } finally {
+      autoaceptarSolicitudesEnCurso.delete(clave);
+    }
+  }
+
+  function encolarSolicitudesAutoAceptar(grupo, solicitudes = []) {
+    const anterior = autoaceptarColas.get(grupo) || Promise.resolve();
+    const tarea = anterior.catch(() => {}).then(async () => {
+      for (let indice = 0; indice < solicitudes.length; indice++) {
+        if (!autoAceptarActivo(grupo)) break;
+        await procesarSolicitudAutoAceptar(grupo, solicitudes[indice]);
+        if (indice < solicitudes.length - 1) await esperarAutoAceptar(3000);
+      }
+    });
+    autoaceptarColas.set(grupo, tarea);
+    void tarea.finally(() => {
+      if (autoaceptarColas.get(grupo) === tarea) autoaceptarColas.delete(grupo);
+    }).catch(() => {});
+    return tarea;
+  }
+
+  async function revisarSolicitudesAutoAceptar(grupo) {
+    if (!autoAceptarActivo(grupo)) return;
+    try {
+      const solicitudes = await sock.groupRequestParticipantsList(grupo);
+      if (Array.isArray(solicitudes) && solicitudes.length) {
+        await encolarSolicitudesAutoAceptar(grupo, solicitudes);
+      }
+    } catch (error) {
+      console.log('[AUTOACEPTAR] No se pudieron consultar solicitudes pendientes:', error?.message || error);
+    }
+  }
+
+  function asegurarAutoAceptarProgramado(grupo) {
+    if (!grupo || !autoAceptarActivo(grupo) || autoaceptarTimers.has(grupo)) return;
+    const timer = setInterval(() => {
+      if (!autoAceptarActivo(grupo)) {
+        clearInterval(timer);
+        autoaceptarTimers.delete(grupo);
+        return;
+      }
+      void revisarSolicitudesAutoAceptar(grupo);
+    }, 24 * 60 * 60 * 1000);
+    timer.unref?.();
+    autoaceptarTimers.set(grupo, timer);
+  }
+
+  function detenerAutoAceptarProgramado(grupo) {
+    const timer = autoaceptarTimers.get(grupo);
+    if (timer) clearInterval(timer);
+    autoaceptarTimers.delete(grupo);
+  }
+
+  sock.ev.on('group.join-request', event => {
+    if (!event?.id || event.action !== 'created' || !autoAceptarActivo(event.id)) return;
+    void encolarSolicitudesAutoAceptar(event.id, [{
+      jid: event.participant,
+      participantPn: event.participantPn
+    }]);
+  });
+
   // Referencia estable a las credenciales reales de la sesión para comparar
   // el ID propio del bot con los participantes administradores del grupo.
   sock.__esdeathCreds = state.creds;
@@ -908,7 +1005,12 @@ async function startProo() {
       try {
         const gruposParticipantes = await sock.groupFetchAllParticipating();
         for (const jid of Object.keys(gruposParticipantes || {})) {
-          if (jid.endsWith('@g.us')) asegurarAntiFalsosProgramado(jid);
+          if (!jid.endsWith('@g.us')) continue;
+          asegurarAntiFalsosProgramado(jid);
+          if (autoAceptarActivo(jid)) {
+            asegurarAutoAceptarProgramado(jid);
+            void revisarSolicitudesAutoAceptar(jid);
+          }
         }
       } catch (error) {
         console.log('[ANTIFALSOS] No se pudieron cargar todos los grupos al conectar:', error?.message || error);
@@ -1173,7 +1275,7 @@ sock.ev.on('group-participants.update', async (anu) => {
       }
 
       if (accionEvento === 'promote') {
-        const reconocimiento = `╭─〔 👑 *NUEVO ADMINISTRADOR* 〕
+        const reconocimiento = `╭─〔 👑 *NUEVO ADMIN* 〕
 │
 │ 🎉 *¡Felicidades!*
 │ @${String(num).split('@')[0]}
@@ -1188,16 +1290,7 @@ sock.ev.on('group-participants.update', async (anu) => {
 │ esta responsabilidad.
 │
 ╰─ ❄️ *¡Cuenta con Esdeath!*`;
-        try {
-          await sock.sendMessage(anu.id, {
-            image: { url: getBotImage() },
-            caption: reconocimiento,
-            mentions: [num]
-          });
-        } catch (imageError) {
-          console.log('[BIENVENIDA] No se pudo enviar la imagen de promoción:', imageError?.message || imageError);
-          await sock.sendMessage(anu.id, { text: reconocimiento, mentions: [num] });
-        }
+        await sock.sendMessage(anu.id, { text: reconocimiento, mentions: [num] });
       }
     }
   } catch (e) {
@@ -1610,6 +1703,8 @@ const ALIAS_INGLES = Object.freeze({
   badwords: 'listaofensivas',
   words: 'palabras',
   kickall: 'banall',
+  rank: 'top',
+  autoapprove: 'autoaceptar',
   clearall: 'delall',
   convertmp3: 'tomp3',
   convertmp4: 'tomp4',
@@ -2208,7 +2303,7 @@ color(' DATOS :','blue'),color(data,'cyan'),'\n',color(' ╚─━━━━━�
     const checkoutDir = path.join(tempRoot, 'checkout');
     const backupDir = path.join(tempRoot, 'backup');
     const preservar = new Set([
-      'settings/Grupo/Json', 'settings/cache', 'settings/settings.json', 'settings/estadoBot.json',
+      'settings/Grupo', 'settings/cache', 'settings/settings.json', 'settings/estadoBot.json',
       'session', '.env', 'README.md', '.esdeath-update-commit', '.esdeath-update-pending-commit', '.esdeath-restart-notice.json',
       'esdeath-restart-manager.cjs', 'esdeath-apply-restart-adapter.cjs', 'esdeath-apply-update-flow.cjs'
     ]);
@@ -2618,7 +2713,7 @@ if (isGroup && !isBot) {
 // Solo se ejecutan los comandos de administración, protección y stickers.
 // Todo comando que no aparezca aquí queda deshabilitado aunque exista código heredado.
 const COMANDOS_ESDEATH_PERMITIDOS = new Set([
-  'opinar', 'doxear', 'dolar', 'bcv', 'euro', 'usdt', 'calcular', 'noticias', 'editwelcome', 'saudio', 'audio', 'tomp3', 'tomp4', 'canal', 'canales', 'salbot', 'link', 'enlace', 'serbot', 'code', 'repositorio', 'update', 'actualizar', 'upgrade', 'seradmin', 'noseradmin', 'banuser', 'desbanuser', 'antispam', 'advertenciasall', 'reiniciaradvertenciasall', 'del', 'delall', 'abrir', 'cerrar', 'menu', 'help', 'bot', 'botglobal', 'reiniciar', 'infobot', 'ping', 'pin', 'entra', 'welcome', 'bienvenida', 'bang', 'bangp', 'desbangp', 'desbang', 'desban', 'unban', 'invocar', 'fantasmas', 'ghosts', 'ejecutarfantasmas', 'purga', 'banall', 'anuncio', 'modoadmin', 'etiquetar', 'notify', 'kick', 'ban', 'antilink', 'antilink2', 'tag', 'fuente', 'font', 'toimg', 's', 's2', 'sticker', 'palabras', 'filtro', 'wordfilter', 'mute', 'silenciar', 'unmute', 'desmute', 'desilenciar', 'promote', 'promover', 'demote', 'degradar', 'antifalsos', 'antifake', 'advertir', 'warn', 'advertencias', 'warnings', 'quitaradvertencia', 'delwarn', 'reiniciaradvertencias', 'resetwarn', 'agregarpalabra', 'addword', 'eliminarpalabra', 'delword', 'listaofensivas', 'filterwords'
+  'opinar', 'doxear', 'dolar', 'bcv', 'euro', 'usdt', 'calcular', 'noticias', 'editwelcome', 'saudio', 'audio', 'tomp3', 'tomp4', 'canal', 'canales', 'salbot', 'link', 'enlace', 'serbot', 'code', 'repositorio', 'update', 'actualizar', 'upgrade', 'seradmin', 'noseradmin', 'banuser', 'desbanuser', 'antispam', 'advertenciasall', 'reiniciaradvertenciasall', 'del', 'delall', 'abrir', 'cerrar', 'menu', 'help', 'bot', 'botglobal', 'reiniciar', 'infobot', 'ping', 'pin', 'entra', 'welcome', 'bienvenida', 'bang', 'bangp', 'desbangp', 'desbang', 'desban', 'unban', 'invocar', 'top', 'rank', 'autoaceptar', 'autoapprove', 'fantasmas', 'ghosts', 'ejecutarfantasmas', 'purga', 'banall', 'anuncio', 'modoadmin', 'etiquetar', 'notify', 'kick', 'ban', 'antilink', 'antilink2', 'tag', 'fuente', 'font', 'toimg', 's', 's2', 'sticker', 'palabras', 'filtro', 'wordfilter', 'mute', 'silenciar', 'unmute', 'desmute', 'desilenciar', 'promote', 'promover', 'demote', 'degradar', 'antifalsos', 'antifake', 'advertir', 'warn', 'advertencias', 'warnings', 'quitaradvertencia', 'delwarn', 'reiniciaradvertencias', 'resetwarn', 'agregarpalabra', 'addword', 'eliminarpalabra', 'delword', 'listaofensivas', 'filterwords'
 ]);
 if (comando && !COMANDOS_ESDEATH_PERMITIDOS.has(comando)) return;
 
@@ -2746,7 +2841,7 @@ break;
 
 // Comandos públicos para compartir las redes oficiales y el repositorio.
 case 'canal': case 'canales': {
-  return enviar(`╭─〔 📢 *VENEBOTS OFICIAL* 〕
+  return enviar(`╭─〔 ❄️ *ESDEATH-BOT* 〕
 │
 │ ❄️ *¡Síguenos!*
 │
@@ -3398,7 +3493,7 @@ break;
 
 case 'reiniciar': {
   if (!isOwner) return enviar(respuesta.miowner);
-  // Guardar la clave del mensaje para editarlo cuando WhatsApp confirme la reconexión.
+  // Guardar el destino para enviar una confirmación nueva al recuperar la conexión.
   const mensajeReinicio = await sock.sendMessage(from, { text: '❄️ *Por órdenes del creador, voy a reiniciar mi presencia...*' }, { quoted: info });
   console.log('[REINICIO] Solicitud del creador.');
 
@@ -3406,6 +3501,7 @@ case 'reiniciar': {
   fs.writeFileSync(avisoReinicioPath, JSON.stringify({
     chat: from,
     messageKey: mensajeReinicio.key,
+    sendNewMessage: true,
     createdAt: new Date().toISOString(),
     expiresAt: Date.now() + 24 * 60 * 60 * 1000,
     text: '❄️ *ESDEATH-BOT*\n\n✅ ¡Bot reiniciado correctamente!\n🧊 Conexión restablecida.'
@@ -3578,6 +3674,27 @@ ${filas.join('\n')}
   break;
 }
 
+case 'top': {
+  if (!isGroup) return enviar('❄️ Este comando solo funciona en grupos.');
+  if (!q.trim()) return enviar('⚠️ *FALTA UN TEMA*\n\nEjemplo: .top amigos');
+  const tema = obtenerTemaTop(q).slice(0, 60);
+  const seleccionados = seleccionarUsuariosAleatorios(groupMembers, 10);
+  if (!seleccionados.length) return enviar('❄️ No hay miembros disponibles para crear el top.');
+  const filas = seleccionados.map((miembro, indice) =>
+    `│ ${indice + 1}. @${String(miembro.id).split('@')[0].split(':')[0]}`
+  ).join('\n');
+  return sock.sendMessage(from, {
+    text: `╭─〔 🏆 *TOP 10* 〕
+│
+│ 🎯 *Tema:* ${tema}
+│
+${filas}
+╰────────────────────`,
+    mentions: seleccionados.map(miembro => miembro.id)
+  }, { quoted: info });
+}
+break;
+
 case 'fantasmas': case 'ghosts': {
   if (!isGroup) return enviar('❄️ Este comando solo funciona en grupos.');
   if (!isGroupAdmins && !isOwner) return enviar(respuesta.admin);
@@ -3601,15 +3718,22 @@ case 'fantasmas': case 'ghosts': {
   }
 
   const lista = fantasmas.slice(0, 20)
-    .map((p, i) => `│ ${formatoNumeroVE(i + 1, 0)}. @${String(p.id).split('@')[0]} · ${formatoNumeroVE(p.mensajes, 0)} mensajes`)
+    .map((p, i) => {
+      const miembro = obtenerMiembroPorIdentidad(groupMembers, p.id);
+      const aliasTelefono = [...(equivalenciasLidPn.get(normalizarJid(p.id)) || [])];
+      const numero = obtenerNumeroRealAntifalsos([
+        miembro?.phoneNumber, miembro?.id, miembro?.lid, p.id, ...aliasTelefono
+      ]) || String(p.id).split('@')[0].split(':')[0];
+      return `│ ${formatoNumeroVE(i + 1, 0)}. @${numero} · ${formatoNumeroVE(p.mensajes, 0)}`;
+    })
     .join('\n');
-  const texto = `╭─〔 👻 *REVISIÓN DE FANTASMAS* 〕
+  const texto = `╭─〔 👻 *FANTASMAS* 〕
 │
 │ 👥 *Miembros encontrados:*
 │ ${formatoNumeroVE(fantasmas.length, 0)}
 │
 │ 📊 *Límite de actividad:*
-│ Menos de ${formatoNumeroVE(limite, 0)} mensajes
+│ Menos de ${formatoNumeroVE(limite, 0)}
 ╰────────────────────
 
 *MIEMBROS DETECTADOS*
@@ -3753,32 +3877,25 @@ case 'banall': {
     !String(p.id).includes('status@broadcast')
   );
   const ids = [...new Set(objetivos.map(p => p.id))];
-  if (!ids.length) return enviar(`╭─〔 ❄️ *BANALL* 〕
+  if (!ids.length) return enviar(`╭─〔 🚫 *BANALL* 〕
 │
-│ No hay participantes normales
-│ para expulsar.
+│ No hay participantes para expulsar.
 │
-│ 🛡️ *Administradores protegidos*
-│
-│ 👑 *Creador protegido*
-│
-│ 🤖 *Bot protegido*
+│ 🛡️ Administradores protegidos
+│ 👑 Creador protegido
+│ 🤖 Bot protegido
 ╰────────────────────`);
 
   try {
     await sock.groupParticipantsUpdate(from, ids, 'remove');
-    return enviar(`╭─〔 ❄️ *LIMPIEZA DEL GRUPO* 〕
+    return enviar(`╭─〔 🚫 *BANALL* 〕
 │
-│ 🧹 *Participantes expulsados:*
-│ ${formatoNumeroVE(ids.length, 0)}
-│
-│ 🛡️ *Administradores protegidos*
-│
-│ 👑 *Creador protegido*
-│
-│ 🤖 *Bot protegido*
+│ 👥 Expulsados: ${formatoNumeroVE(ids.length, 0)}
+│ 🛡️ Administradores protegidos
+│ 👑 Creador protegido
+│ 🤖 Bot protegido
 ╰────────────────────
-❄️ *La limpieza ha finalizado.*`);
+❄️ *Limpieza completada.*`);
   } catch (e) {
     console.log('[BANALL] No se pudo completar la limpieza:', e?.message || e);
     return enviar('⚠️ No pude completar la limpieza. Comprueba que sigo siendo administrador y que tengo permisos para expulsar participantes.');
@@ -4204,6 +4321,32 @@ case 'demote': case 'degradar': {
 }
 break;
 
+case 'autoaceptar': case 'autoapprove': {
+  if (!isGroup) return enviar('❄️ Este comando solo funciona en grupos.');
+  if (!isGroupAdmins && !isOwner) return enviar(respuesta.admin);
+  if (!isBotGroupAdmins) return enviar(respuesta.botadmin);
+
+  const valor = String(args[0] || '').toLowerCase();
+  const config = cargarJsonSimple(autoaceptarPath, { groups: {} });
+  if (!config.groups || typeof config.groups !== 'object') config.groups = {};
+
+  if (valor === 'on') {
+    config.groups[from] = true;
+    guardarJsonSimple(autoaceptarPath, config);
+    asegurarAutoAceptarProgramado(from);
+    void revisarSolicitudesAutoAceptar(from);
+    return enviar('🛡️ *AUTOACEPTAR ACTIVADO*\n\nSe aceptarán las solicitudes de números permitidos y se rechazarán las demás. Revisión automática cada 24 horas.');
+  }
+  if (valor === 'off') {
+    config.groups[from] = false;
+    guardarJsonSimple(autoaceptarPath, config);
+    detenerAutoAceptarProgramado(from);
+    return enviar('🛡️ *AUTOACEPTAR DESACTIVADO*');
+  }
+  return enviar('❄️ Usa .autoaceptar on o .autoaceptar off.');
+}
+break;
+
 case 'antifalsos': case 'antifake': {
   if (!isGroup) return enviar('❄️ Este comando solo funciona en grupos.');
   if (!isGroupAdmins && !isOwner) return enviar(respuesta.admin);
@@ -4218,9 +4361,10 @@ case 'antifalsos': case 'antifake': {
     antiData.groups[from] = true;
     guardarJsonSimple(antifalsosPath, antiData);
     asegurarAntiFalsosProgramado(from);
+    void ejecutarRondaAntiFalsos(from);
     return enviar(yaActivo
-      ? '🛡️ *ANTIFALSOS ACTIVO*\n\nLos nuevos integrantes se revisan al instante y se realiza una ronda automática cada hora.'
-      : '🛡️ *ANTIFALSOS ACTIVADO*\n\nLos nuevos integrantes se revisan al instante y la primera ronda general se realizará dentro de una hora.');
+      ? '🛡️ *ANTIFALSOS ACTIVO*\n\nLos nuevos integrantes se revisan al instante y se realiza una ronda general inmediata y cada hora.'
+      : '🛡️ *ANTIFALSOS ACTIVADO*\n\nLos nuevos integrantes se revisan al instante y se realiza una ronda general ahora y cada hora.');
   }
   if (valor === 'off') {
     antiData.groups[from] = false;

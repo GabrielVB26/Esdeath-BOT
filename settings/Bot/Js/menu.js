@@ -9,6 +9,7 @@ const Menu = () => `❄️ *ESDEATH-BOT*
 │ *antilink2* - bloquea links
 │ *antispam* - evita spam
 │ *antifalsos* - filtra números
+│ *autoaceptar* - acepta números permitidos
 │ *welcome* - bienvenida
 │ *editwelcome* - edita normas
 │ *modoadmin* - solo admins
@@ -70,10 +71,11 @@ const Menu = () => `❄️ *ESDEATH-BOT*
 │ *dolar* - todas las tasas
 │ *bcv* - dólar oficial
 │ *euro* - euro oficial
-│ *usdt* - precio USDT
+│ *usdt* - precio de usdt
 ╰────────────
 
 ╭─〔 💬 *COMUNIDAD* 〕
+│ *top* - crea un top aleatorio
 │ *opinar* - envía sugerencias
 │ *reportar* - reportar errores
 ╰────────────
