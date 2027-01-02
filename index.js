@@ -1534,7 +1534,7 @@ sock.ev.on('messages.upsert', ({ messages = [], type } = {}) => {
 
 sock.ev.on('messages.upsert', async m => {
  try {
- if (globalThis.__ESDEATH_UPDATE_IN_PROGRESS || Date.now() < (globalThis.__ESDEATH_IGNORE_INDEX_RELOAD_UNTIL || 0)) return;
+ if (globalThis.__ESDEATH_UPDATE_IN_PROGRESS) return;
  // Guardar el objeto original de cada sticker recibido antes de procesar
  // comandos. El quotedMessage de WhatsApp puede omitir el audio del sticker.
  const cacheStickersEntrantes = require('./fuction/sticker/inbound-sticker-cache.cjs');
@@ -4580,7 +4580,7 @@ cargarBaileys()
 
 fs.watchFile('./index.js', (curr, prev) => {
     if (curr.mtime.getTime() !== prev.mtime.getTime()) {
-        if (globalThis.__ESDEATH_UPDATE_IN_PROGRESS) return;
+        if (globalThis.__ESDEATH_UPDATE_IN_PROGRESS || Date.now() < (globalThis.__ESDEATH_IGNORE_INDEX_RELOAD_UNTIL || 0)) return;
         console.log(color('  [❗] ¡Atención Esdeath! El archivo Index fue modificado. Reiniciando...',"blue"));
         process.exit()
     }
