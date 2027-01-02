@@ -43,17 +43,22 @@ assert.ok(adapter.includes("require('./esdeath-apply-update-flow.cjs')"),
   'Los cambios locales deben reaplicarse después de descargar el código remoto.');
 assert.ok(source.includes("'esdeath-apply-update-flow.cjs'"),
   'El adaptador de flujo debe conservarse durante .update.');
+assert.ok(!updateBlock.includes("'esdeath-restart-manager.cjs'") &&
+  !updateBlock.includes("'esdeath-apply-restart-adapter.cjs'") &&
+  !updateBlock.includes("'esdeath-apply-update-flow.cjs'"),
+  'Los helpers deben sincronizarse desde el repositorio, no conservar versiones antiguas.');
+
 console.log('OK: .update mantiene un solo mensaje editable, avisa antes del reinicio y confirma en el mismo grupo tras reconectar.');
 
 
 const updateStart = source.indexOf('async function actualizarDesdeGitHub()');
 const updateEnd = source.indexOf('// Los comandos también pueden escribirse', updateStart);
 const updateBlock = source.slice(updateStart, updateEnd);
-assert.ok(updateBlock.includes('const tiempoMinimoEstado = 3000'));
+assert.ok(updateBlock.includes('const tiempoMinimoEstado = 5000'));
 assert.ok(updateBlock.includes('Date.now() - ultimoCambioEstado'));
 assert.ok(updateBlock.includes('await esperar(restanteEstado)'));
-assert.ok(updateBlock.includes('}, 3000);'));
+assert.ok(updateBlock.includes('}, 5000);'));
 assert.ok(updateBlock.includes('ultimoCambioEstado = Date.now();'));
 assert.ok(updateBlock.includes("if (elemento === 'Grupo') continue"));
 assert.ok(!updateBlock.includes('for (const sub of fs.readdirSync(grupoDir))'));
-console.log('OK: .update conserva íntegra settings/Grupo y separa los cambios de estado por al menos 3 segundos.');
+console.log('OK: .update conserva íntegra settings/Grupo y separa los cambios de estado por al menos 5 segundos.');
