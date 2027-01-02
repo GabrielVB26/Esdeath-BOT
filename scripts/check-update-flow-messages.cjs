@@ -41,8 +41,12 @@ assert.ok(updateFlowAdapter.includes('ESDEATH_IGNORE_INDEX_RELOAD_UNTIL'),
   'El adaptador debe proteger el monitor durante una restauración.');
 assert.ok(updater.includes('globalThis.__ESDEATH_IGNORE_INDEX_RELOAD_UNTIL = Date.now() + 60000'),
   'Un fallo de actualización debe proteger el proceso mientras se restaura index.js.');
-assert.ok(source.includes('Date.now() < (globalThis.__ESDEATH_IGNORE_INDEX_RELOAD_UNTIL || 0)'),
+const watcherStart = source.indexOf("fs.watchFile('./index.js'");
+const watcher = source.slice(watcherStart);
+assert.ok(watcherStart >= 0 && watcher.includes('Date.now() < (globalThis.__ESDEATH_IGNORE_INDEX_RELOAD_UNTIL || 0)'),
   'El monitor no debe apagar el bot por el cambio controlado de una restauración.');
+assert.ok(source.includes('if (globalThis.__ESDEATH_UPDATE_IN_PROGRESS) return;'),
+  'Los mensajes entrantes deben conservar su protección de mantenimiento habitual.');
 assert.ok(!updateFlowAdapter.includes('No encontré la comprobación de versión para insertar el estado de actualización disponible.'),
   'La inserción opcional del estado no debe lanzar un error fatal.');
 
